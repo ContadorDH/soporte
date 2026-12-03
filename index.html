@@ -1244,6 +1244,51 @@ body {
     to  { transform:translateX(280%); }
 }
 
+
+/* Texto de estado sobre la barra de carga */
+.kbSplashEstado{
+    position:absolute;
+    left:0;
+    right:0;
+    bottom:calc(max(7vh, env(safe-area-inset-bottom, 0px)) + 16px);
+    text-align:center;
+    font-size:.82rem;
+    font-weight:500;
+    letter-spacing:.04em;
+    color:rgba(255,243,207,.92);
+    text-shadow:0 0 10px rgba(255,170,30,.45);
+    z-index:2;
+    transition:opacity .25s ease;
+    animation:kbSube .8s ease 1.2s both;
+}
+.kbSplashEstado.cambiando{ opacity:0; }
+
+/* Créditos y versión, debajo de la barra */
+.kbSplashPie{
+    position:absolute;
+    left:0;
+    right:0;
+    bottom:max(1.6vh, calc(env(safe-area-inset-bottom, 0px) + 6px));
+    text-align:center;
+    z-index:2;
+    line-height:1.5;
+    animation:kbSube .8s ease 1.4s both;
+}
+.kbSplashPie .dev{
+    font-size:.74rem;
+    color:rgba(255,255,255,.78);
+    letter-spacing:.03em;
+}
+.kbSplashPie .dev strong{
+    color:#ffd98a;
+    font-weight:600;
+}
+.kbSplashPie .ver{
+    font-size:.68rem;
+    color:rgba(255,255,255,.5);
+    letter-spacing:.08em;
+}
+
 @media (prefers-reduced-motion:reduce){
     #splashScreen *{ animation-duration:.01ms !important; animation-iteration-count:1 !important; }
     #splashScreen .kbSplashCarga::before{ animation-duration:1.5s !important; animation-iteration-count:infinite !important; }
@@ -2815,7 +2860,14 @@ ADMINISTRAR USUARIOS
         <div class="kbSplashContador">Contador</div>
     </div>
 
+    <div class="kbSplashEstado" id="splashEstado">Iniciando…</div>
+
     <div class="kbSplashCarga"></div>
+
+    <div class="kbSplashPie">
+        <div class="dev">Desarrollado por: <strong>Deimer Herrera</strong></div>
+        <div class="ver" id="splashVersion"></div>
+    </div>
 
 </div>
 
@@ -3179,7 +3231,7 @@ Cancelar
   <button aria-label="menu" onclick="toggleMenu()">☰</button>
 
  <div id="headerCenter">
-  <div id="appTitleText"><span class="kabod-w">Kabod</span> Contador</div>
+  <div id="appTitleText">Asistencia</div>
 </div>
 
   <div id="headerRight">
@@ -4035,6 +4087,37 @@ async function cerrarNuevaPassword(){
 
 
 const splashInicio = Date.now();
+
+// Versión de la PWA (se muestra en el splash). Súbela cada vez que publiques cambios.
+const APP_VERSION = "1.0.0";
+
+(function(){
+    const v = document.getElementById("splashVersion");
+    if(v) v.textContent = "Versión " + APP_VERSION;
+
+    // Mensajes de carga que van cambiando mientras el splash está visible
+    const mensajes = [
+        "Cargando complementos…",
+        "Cargando asistencia…",
+        "Verificando sesión…",
+        "Sincronizando datos…",
+        "Preparando contador…",
+        "Casi listo…"
+    ];
+    const el = document.getElementById("splashEstado");
+    if(!el) return;
+    let i = 0;
+    el.textContent = mensajes[0];
+    const timer = setInterval(()=>{
+        if(!document.body.contains(el)){ clearInterval(timer); return; }
+        if(i < mensajes.length - 1) i++;
+        el.classList.add("cambiando");
+        setTimeout(()=>{
+            el.textContent = mensajes[i];
+            el.classList.remove("cambiando");
+        }, 250);
+    }, 1000);
+})();
 
 // --- Red de seguridad para el Splash ---
 // A veces una consulta a Supabase (sesión, perfil, conexión) puede
@@ -8051,15 +8134,19 @@ function cerrarModalRecuperarPassword(){
 
 function aplicarTituloApp(){
 
-    // El nombre de la app es siempre "Kabod" (con el sello DH) + "Contador".
-    // El nombre de la iglesia se sigue usando en el resto de la app (resúmenes, paneles, etc.).
+    const nombreIglesia =
+        App.iglesia?.nombre || "Asistencia";
+
+    const titulo =
+        `${nombreIglesia}`;
+
     const el = document.getElementById("appTitleText");
 
     if(el){
-        el.innerHTML = '<span class="kabod-w">Kabod</span> Contador';
+        el.textContent = titulo;
     }
 
-    document.title = "Kabod Contador";
+    document.title = nombreIglesia;
 
 }
 
