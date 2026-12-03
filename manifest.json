@@ -1,8 +1,8 @@
 {
-  "name": "Asistencia Bochica Sur",
-  "short_name": "Asistencia Bochica",
-  "description": "App para registrar asistencias en Bochica Sur",
- 
+  "name": "Kabod Contador",
+  "short_name": "Kabod Contador",
+  "description": "App para registrar la asistencia de la iglesia. Desarrollada por Deimer Herrera.",
+
   "start_url": "/soporte/",
   "scope": "/soporte/",
   "display": "standalone",
