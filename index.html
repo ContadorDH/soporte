@@ -35,7 +35,7 @@
   }
 </script>
 
-<title>Kabod Contador</title>
+<title>Kabod Asistencia</title>
 
 <style id="kabod-sello-dh">
 /* Sello DH: el circulito junto a "Kabod" (pseudo-elemento: no entra en textContent). */
@@ -70,7 +70,7 @@
 <link rel="apple-touch-icon" href="apple-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Kabod Contador">
+<meta name="apple-mobile-web-app-title" content="Kabod Asistencia">
 
 <!-- Tema color para barra de estado -->
 <meta name="theme-color" content="#0066ff">
@@ -1123,7 +1123,7 @@ body {
 
 
 /*==================================================
-=            SPLASH / BIENVENIDA KABOD CONTADOR
+=            SPLASH / BIENVENIDA KABOD ASISTENCIA
 ==================================================*/
 
 #splashScreen{
@@ -1198,14 +1198,14 @@ body {
     animation:kbSube .7s ease .9s both;
 }
 
-/* Palabra Contador, debajo de KABOD */
+/* Palabra Asistencia, debajo de KABOD */
 .kbSplashContador{
     position:absolute;
     left:44.8%;
     top:54.2%;
     font-size:calc(var(--w) * .043);
     font-weight:600;
-    letter-spacing:.34em;
+    letter-spacing:.24em;
     text-transform:uppercase;
     color:#fff;
     white-space:nowrap;
@@ -2821,7 +2821,7 @@ ADMINISTRAR USUARIOS
     <h3 style="margin:0 0 10px;font-size:1.2rem;text-align:center;">ℹ️ Sobre nosotros</h3>
 
     <p style="margin:0 0 10px;color:var(--muted);line-height:1.4;">
-      <strong><span class="kabod-w">Kabod</span> Contador</strong> es una herramienta para servir con excelencia,
+      <strong><span class="kabod-w">Kabod</span> Asistencia</strong> es una herramienta para servir con excelencia,
       apoyando la organización, la información y el crecimiento de la iglesia.
     </p>
 
@@ -2854,10 +2854,10 @@ ADMINISTRAR USUARIOS
   
 <div id="splashScreen">
 
-    <div class="kbSplashImg" role="img" aria-label="Kabod Contador">
+    <div class="kbSplashImg" role="img" aria-label="Kabod Asistencia">
         <div class="kbSplashBg"></div>
         <div class="kbSplashDH" style="display:none">DH</div>
-        <div class="kbSplashContador">Contador</div>
+        <div class="kbSplashContador">Asistencia</div>
     </div>
 
     <div class="kbSplashEstado" id="splashEstado">Iniciando…</div>
@@ -2880,7 +2880,7 @@ ADMINISTRAR USUARIOS
 
     <h2>🔐 Iniciar sesión</h2>
 
-    <p>Accede con tu cuenta de <strong><span class="kabod-w">Kabod</span> Contador</strong></p>
+    <p>Accede con tu cuenta de <strong><span class="kabod-w">Kabod</span> Asistencia</strong></p>
 
     <input
       type="email"
@@ -2946,7 +2946,7 @@ ADMINISTRAR USUARIOS
 
 <h2>Crear cuenta</h2>
 
-<p>Regístrate para utilizar <strong><span class="kabod-w">Kabod</span> Contador</strong></p>
+<p>Regístrate para utilizar <strong><span class="kabod-w">Kabod</span> Asistencia</strong></p>
 
 <input
 id="regNombre"
@@ -3976,7 +3976,7 @@ style="
 
 <script>
 /* ===========================================================
-   KABOD CONTADOR
+   KABOD ASISTENCIA
    SUPABASE
 =========================================================== */
 
@@ -9212,7 +9212,7 @@ async function eliminarAsistencia(id){
 /* === SOPORTE === */
 function contactarSoporte(){
   const numero = "+573202897214";
-  const mensaje = encodeURIComponent("Hola, necesito soporte con la aplicación Kabod Contador.");
+  const mensaje = encodeURIComponent("Hola, necesito soporte con la aplicación Kabod Asistencia.");
   window.open(`https://wa.me/${numero}?text=${mensaje}`, '_blank');
   toggleMenu(); // Cerrar el menú después de seleccionar
 }
@@ -12672,7 +12672,7 @@ async function dibujarResumen(conLogo){
     // Pie
     ctx.fillStyle = "rgba(255,255,255,.55)";
     ctx.font = `500 24px ${fuente}`;
-    ctx.fillText("Generado con Kabod Contador", 80, H - 50);
+    ctx.fillText("Generado con Kabod Asistencia", 80, H - 50);
 
     return cv;
 
@@ -13097,7 +13097,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     console.clear();
 
     console.log("======================================");
-    console.log("Kabod Contador");
+    console.log("Kabod Asistencia");
     console.log("Inicializando...");
     console.log("======================================");
 
