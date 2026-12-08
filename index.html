@@ -1231,11 +1231,9 @@ body {
     gap:clamp(10px, 3vw, 28px);
     margin:0;
     color:#dcf0fb;
-    font:italic 400 clamp(16px, calc(var(--w) * .05), 29px)/1.25 Georgia, "Times New Roman", serif;
-    letter-spacing:.045em;
+    font:400 clamp(16px, calc(var(--w) * .048), 27px)/1.3 system-ui, -apple-system, "Segoe UI", sans-serif;
+    letter-spacing:.08em;
     text-align:center;
-    text-shadow:0 0 10px rgba(0,136,255,.35);
-    animation:kbSube .8s ease 1.1s both;
 }
 .kbSplashLema p::before,
 .kbSplashLema p::after{
@@ -1246,6 +1244,40 @@ body {
 }
 .kbSplashLema p::after{
     transform:scaleX(-1);
+}
+
+@media (prefers-reduced-motion:no-preference){
+    .kbSplashLema p span{
+        -webkit-mask-image:linear-gradient(to right, #000 46%, transparent 54%);
+        -webkit-mask-size:220% 100%;
+        -webkit-mask-repeat:no-repeat;
+        mask-image:linear-gradient(to right, #000 46%, transparent 54%);
+        mask-size:220% 100%;
+        mask-repeat:no-repeat;
+        animation:kbRevelarLema 1.2s cubic-bezier(.25,.55,.35,1) .58s both;
+    }
+    .kbSplashLema p::before,
+    .kbSplashLema p::after{
+        animation:kbFundirLineas .75s ease .7s both;
+    }
+}
+@keyframes kbRevelarLema{
+    from{
+        -webkit-mask-position:right center;
+        mask-position:right center;
+        opacity:.35;
+        transform:translateY(3px);
+    }
+    to{
+        -webkit-mask-position:left center;
+        mask-position:left center;
+        opacity:1;
+        transform:translateY(0);
+    }
+}
+@keyframes kbFundirLineas{
+    from{ opacity:0; }
+    to{ opacity:1; }
 }
 
 /* Barra de carga azul */
@@ -2890,7 +2922,7 @@ ADMINISTRAR USUARIOS
         <div class="kbSplashDH" style="display:none">DH</div>
         <div class="kbSplashContador">Asistencia</div>
         <div class="kbSplashLema">
-            <p>Digno de confianza</p>
+            <p><span>Digno de confianza</span></p>
         </div>
     </div>
 
