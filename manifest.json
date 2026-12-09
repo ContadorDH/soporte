@@ -1,6 +1,6 @@
 {
-  "name": "Kabod Contador",
-  "short_name": "Kabod Contador",
+  "name": "Kabod Asistencia",
+  "short_name": "Kabod Asistencia",
   "description": "App para registrar la asistencia de la iglesia. Desarrollada por Deimer Herrera.",
 
   "start_url": "/soporte/",
