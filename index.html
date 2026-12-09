@@ -2549,7 +2549,7 @@ ADMINISTRAR USUARIOS
 /* =========================================================
    MULTI-CONTADOR
 ========================================================= */
-#multiBanner{
+#multiBanner, #edicionAsistenciaBanner{
   width:98%;
   display:flex;
   align-items:center;
@@ -2562,10 +2562,10 @@ ADMINISTRAR USUARIOS
   flex:0 0 auto;
   box-shadow:0 3px 8px var(--shadow);
 }
-#multiBanner .txt{ flex:1; min-width:0; line-height:1.3; }
+#multiBanner .txt, #edicionAsistenciaBanner .txt{ flex:1; min-width:0; line-height:1.3; }
 #multiBanner .txt small{ opacity:.85; }
 #multiBanner .acciones{ display:flex; gap:6px; }
-#multiBanner button{
+#multiBanner button, #edicionAsistenciaBanner button{
   background:rgba(255,255,255,.2);
   color:#fff;
   border:1px solid rgba(255,255,255,.35);
@@ -3378,6 +3378,11 @@ padding:clamp(4px, 1vh, 8px) 0;
   </div>
 
 
+  <div id="edicionAsistenciaBanner" class="oculto">
+    <div class="txt">✏️ Editando asistencia</div>
+    <button type="button" onclick="cancelarEdicionAsistencia()">Cancelar</button>
+  </div>
+
   <div class="totalCard" style="
     font-size: clamp(18px, 3.2vh, 24px);
     font-weight: 700;
@@ -4054,7 +4059,7 @@ const supabase = window.supabase.createClient(
     SUPABASE_URL,
     SUPABASE_ANON_KEY
 );
-const datos = {
+let datos = {
 
     id: null,
 
@@ -7978,6 +7983,7 @@ async function cerrarSesion(){
 
                 // Dejar de guardar el conteo de este usuario
                 conteoListo = false;
+                terminarEdicionAsistencia();
 
                 // Salir del multi-contador si había uno activo
                 multiDesconectar();
@@ -8388,6 +8394,8 @@ function actualizarTotal(){
 /* === SUBIR ASISTENCIA MEJORADA === */
 /* === SUBIR ASISTENCIA MEJORADA === */
 async function subirAsistencia(){
+
+    if(edicionAsistencia) return guardarEdicionAsistencia();
 
     // Multi-contador: el participante NO sube, envía al anfitrión
     if(Multi.rol === "participante"){
@@ -8999,7 +9007,7 @@ async function verAsistencia(mes){
         // 🔒 RENDER ORIGINAL — NO MODIFICAR
         // =========================================================
 
-        listado.innerHTML = filas.map(r=>{
+        listado.innerHTML = filas.map((r, indice)=>{
 
             const fecha =
                 new Date(r.fecha)
@@ -9098,7 +9106,9 @@ ${
 esPropio
 ?
 
-`<button
+`<button type="button" data-editar-asistencia="${indice}"
+style="margin-top:8px;background:var(--primary);color:#fff;border:0;padding:6px 10px;border-radius:8px;cursor:pointer">✏️ Editar</button>
+<button
 style="margin-top:8px;background:#ff4444;color:#fff;border:0;padding:6px 10px;border-radius:8px;cursor:pointer"
 onclick="eliminarAsistencia('${r.id}')">
 
@@ -9139,6 +9149,11 @@ onclick="eliminarAsistencia('${r.id}')">
         }catch(e){
             console.error("Resumen del mes:", e);
         }
+
+        listado.querySelectorAll("[data-editar-asistencia]").forEach(boton => {
+            const registro = filas[Number(boton.dataset.editarAsistencia)];
+            boton.addEventListener("click", () => editarAsistencia(registro));
+        });
 
         mostrarPanelVer(panelVerActual);
 
@@ -9197,6 +9212,112 @@ Total: ${tot}`;
     }
   }
 }
+/* === EDITAR ASISTENCIA (SUPABASE) === */
+let edicionAsistencia = null;
+
+function editarAsistencia(registro){
+
+    if(registro?.id == null || registro.usuario_id !== App.perfil?.id) return;
+
+    if(Multi.rol || Multi.canalPendiente){
+        return mostrarAlerta("👥 Multi-contador activo", "Termina la sesión del multi-contador para editar una asistencia.");
+    }
+
+    if(edicionAsistencia){
+        return mostrarAlerta("✏️ Edición en curso", "Guarda o cancela la edición que tienes abierta.");
+    }
+
+    edicionAsistencia = { id: registro.id, borrador: datos, guardando: false };
+
+    datos = Object.fromEntries(CATEGORIAS_MULTI.map(({ key }) => [
+        key,
+        Math.max(0, parseInt(registro[key === "niños" ? "ninos" : key], 10) || 0)
+    ]));
+
+    CATEGORIAS_MULTI.forEach(({ key }) => multiPintarValor(key));
+    actualizarTotal();
+
+    document.getElementById("edicionAsistenciaBanner").classList.remove("oculto");
+    document.getElementById("btn-subir").textContent = "💾 Guardar cambios";
+    cerrarVerPantalla();
+
+}
+
+function terminarEdicionAsistencia(){
+
+    if(!edicionAsistencia) return;
+
+    datos = edicionAsistencia.borrador;
+    CATEGORIAS_MULTI.forEach(({ key }) => multiPintarValor(key));
+    actualizarTotal();
+    edicionAsistencia = null;
+
+    document.getElementById("edicionAsistenciaBanner").classList.add("oculto");
+    document.getElementById("btn-subir").textContent = "📤 Subir asistencia";
+
+}
+
+function cancelarEdicionAsistencia(){
+
+    if(!edicionAsistencia || edicionAsistencia.guardando) return;
+
+    terminarEdicionAsistencia();
+    abrirVerPantalla();
+
+}
+
+async function guardarEdicionAsistencia(){
+
+    const edicion = edicionAsistencia;
+    if(!edicion || edicion.guardando) return;
+
+    if(navigator.onLine === false){
+        return mostrarAlerta("📡 Sin conexión", "Conéctate a internet y vuelve a tocar Guardar cambios.");
+    }
+
+    edicion.guardando = true;
+    showBusy("Guardando cambios...", "Actualizando asistencia");
+
+    try{
+        const { data, error } = await supabase.rpc("editar_conteo_asistencia", {
+            p_id: edicion.id,
+            p_hermanos: datos.hermanos,
+            p_hermanas: datos.hermanas,
+            p_amigos: datos.amigos,
+            p_adolescentes: datos.adolescentes,
+            p_ninos: datos["niños"]
+        });
+
+        if(edicionAsistencia !== edicion) return;
+
+        if(error) throw error;
+
+        if(data !== true){
+            return mostrarAlerta("⚠️", "La asistencia ya no está disponible para editar.");
+        }
+
+        terminarEdicionAsistencia();
+        abrirVerPantalla();
+        mostrarAlerta("✅ Guardado", "Asistencia actualizada correctamente.");
+
+    }catch(error){
+        if(edicionAsistencia !== edicion) return;
+
+        const mensaje = esFuncionInexistente(error)
+            ? "Falta ejecutar editar_asistencia.sql en Supabase."
+            : esErrorDeRed(error)
+                ? "Se perdió la conexión. Vuelve a tocar Guardar cambios cuando regrese internet."
+                : error.message || "No fue posible guardar los cambios.";
+
+        mostrarAlerta("⚠️", mensaje);
+
+    }finally{
+        edicion.guardando = false;
+        hideBusy();
+    }
+
+}
+
 /* === ELIMINAR ASISTENCIA (SUPABASE) === */
 async function eliminarAsistencia(id){
  
@@ -9745,6 +9866,10 @@ function abrirMultiContador(){
     const menu = document.getElementById("menu");
 
     if(menu?.classList.contains("active")) toggleMenu();
+
+    if(edicionAsistencia){
+        return mostrarAlerta("✏️ Edición en curso", "Guarda o cancela la edición antes de iniciar el multi-contador.");
+    }
 
     if(Multi.rol === "anfitrion"){
 
@@ -11089,7 +11214,7 @@ function multiActualizarUI(){
 
         banner.classList.add("oculto");
 
-        btnSubir.textContent = "📤 Subir asistencia";
+        btnSubir.textContent = edicionAsistencia ? "💾 Guardar cambios" : "📤 Subir asistencia";
 
         if(itemMenu) itemMenu.textContent = "👥 Multi-contador";
 
@@ -11276,7 +11401,7 @@ function hoyLocal(){
 // 1. Guarda el conteo normal en el teléfono a cada cambio
 function conteoGuardar(){
 
-    if(!conteoListo || !App.usuario?.id) return;
+    if(edicionAsistencia || !conteoListo || !App.usuario?.id) return;
 
     try{
 
@@ -12079,7 +12204,7 @@ function totalContadoLocal(){
 
 function recordarSubir(forzado = false){
 
-    if(!App.usuario?.id || Multi.rol === "participante") return;
+    if(edicionAsistencia || !App.usuario?.id || Multi.rol === "participante") return;
 
     const total = totalContadoLocal();
 
@@ -12865,7 +12990,9 @@ function reiniciarConteoManual(){
 
     mostrarPopupConfirm(
         "↺ Reiniciar conteo",
-        `¿Poner el conteo en cero? Se borrarán ${total} persona${total === 1 ? "" : "s"} contada${total === 1 ? "" : "s"} sin subirlas.${enMulti}`,
+        edicionAsistencia
+            ? "¿Poner en cero todas las categorías de esta asistencia?"
+            : `¿Poner el conteo en cero? Se borrarán ${total} persona${total === 1 ? "" : "s"} contada${total === 1 ? "" : "s"} sin subirlas.${enMulti}`,
         () => {
 
             categoriasPropias().forEach(k => {
@@ -12876,7 +13003,7 @@ function reiniciarConteoManual(){
                 Multi.extraHost = {};
             }
 
-            fechaConteoPendiente = null;
+            if(!edicionAsistencia) fechaConteoPendiente = null;
 
             CATEGORIAS_MULTI.forEach(c => {
                 if(Multi.rol) multiPintarValor(c.key);
