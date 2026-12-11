@@ -8868,10 +8868,13 @@ function abrirVerPantalla(){
   select.value=mesActual;
   document.getElementById('tituloMes').textContent='Asistencia de: '+select.value;
   document.getElementById('verPantalla').classList.add('active');
-  verAsistencia(select.value);
+  verAsistencia(select.value, "registros");
 }
 function cerrarVerPantalla(){
   document.getElementById('verPantalla').classList.remove('active');
+  vistaAsistencia?.controlador.abort();
+  vistaAsistencia = null;
+  showLoading(false);
 }
 function mesSeleccionado(){
   const select=document.getElementById('selectMes');
@@ -8889,6 +8892,86 @@ function showLoading(s){
 
 
 
+const ASISTENCIAS_CON_PERFIL = "*,perfiles!usuario_id(nombre)";
+const metadatosAsistencias = new Map();
+let vistaAsistencia = null;
+
+function fuenteAsistencias(iglesiaId, columnas){
+    return iglesiaId
+        ? supabase.rpc("listar_asistencias_iglesia_superadmin", { p_iglesia_id: iglesiaId })
+            .select(columnas === ASISTENCIAS_CON_PERFIL ? "*" : columnas)
+        : supabase.from("asistencias").select(columnas);
+}
+
+function metadatosFechasAsistencia(iglesiaId){
+    const clave = JSON.stringify([App.usuario?.id, App.iglesia?.id, iglesiaId]);
+    if(!metadatosAsistencias.has(clave)){
+        const consulta = async () => {
+            const { data, error } = await fuenteAsistencias(iglesiaId, "fecha")
+                .order("fecha", { ascending: true, nullsFirst: false }).limit(1);
+
+            // Un resultado JSON escalar no expone la columna fecha a PostgREST.
+            if(iglesiaId && error?.code === "42703" && /\bfecha\b/i.test(error.message || "")){
+                return { rpcSinFiltros: true };
+            }
+            if(error) throw error;
+
+            const fecha = data?.[0]?.fecha;
+            return { primera: fecha, formato: !fecha || /(?:Z|[+-]\d{2}(?::?\d{2})?)$/i.test(fecha.slice(10))
+                ? "instante" : fecha.length === 10 ? "fecha" : "local" };
+        };
+        metadatosAsistencias.set(clave, consulta().then(datos => {
+            if(!datos.primera && !datos.rpcSinFiltros) metadatosAsistencias.delete(clave);
+            return datos;
+        }).catch(error => {
+            metadatosAsistencias.delete(clave);
+            throw error;
+        }));
+    }
+    return metadatosAsistencias.get(clave);
+}
+
+function limiteConsultaAsistencia(fecha, formato){
+    if(formato === "fecha"){
+        // Las fechas ISO sin hora se interpretaban a medianoche UTC al filtrar en el cliente.
+        return new Date(Math.ceil(fecha.getTime() / 86400000) * 86400000).toISOString().slice(0, 10);
+    }
+    if(formato === "local"){
+        return new Date(fecha.getTime() - fecha.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+    }
+    return fecha.toISOString();
+}
+
+function rangoMesAsistencia(mes, anio, formato){
+    const indice = meses.indexOf(mes);
+    return {
+        desde: limiteConsultaAsistencia(new Date(anio, indice, 1), formato),
+        hasta: limiteConsultaAsistencia(new Date(anio, indice + 1, 1), formato)
+    };
+}
+
+async function leerRangoAsistencias(iglesiaId, rango, opciones = {}){
+    const { columnas = ASISTENCIAS_CON_PERFIL, ascendente = false, excluir, signal } = opciones;
+    const filas = [];
+    const porPagina = 500;
+    for(let inicio = 0; ; inicio += porPagina){
+        let consulta = fuenteAsistencias(iglesiaId, columnas)
+            .gte("fecha", rango.desde).lt("fecha", rango.hasta)
+            .order("fecha", { ascending: ascendente }).order("id", { ascending: ascendente })
+            .range(inicio, inicio + porPagina - 1);
+        if(excluir) consulta = consulta.or(`fecha.lt.${excluir.desde},fecha.gte.${excluir.hasta}`);
+        if(signal) consulta = consulta.abortSignal(signal);
+        const { data, error } = await consulta;
+        if(error) throw error;
+        filas.push(...data);
+        if(data.length < porPagina) return filas;
+    }
+}
+
+function adaptarAsistenciaSuperadmin(r){
+    return { ...r, usuario: r.usuario_nombre || "Sin nombre", perfiles: { nombre: r.usuario_nombre || null } };
+}
+
 async function descargarMesXLSX(){
 
 
@@ -8901,6 +8984,7 @@ async function descargarMesXLSX(){
     try{
 
         const mes = document.getElementById("selectMes")?.value || mesActual;
+        const anio = anioVer();
 
         // Cerrar menú
         const menu = document.getElementById("menu");
@@ -8911,26 +8995,8 @@ async function descargarMesXLSX(){
             overlay?.classList.remove("active");
         }
 
-    const { data, error } = await supabase
-    .from("asistencias")
-    .select(`
-        *,
-        perfiles!usuario_id (
-            nombre
-        )
-    `)
-    .order("fecha",{ascending:true});
-
-        if(error) throw error;
-
-        const filas = data.filter(r=>{
-
-            const f = new Date(r.fecha);
-
-            return meses[f.getMonth()]===mes &&
-                f.getFullYear() === anioVer();
-
-        });
+        const { formato } = await metadatosFechasAsistencia(null);
+        const filas = await leerRangoAsistencias(null, rangoMesAsistencia(mes, anio, formato), { ascendente: true });
 
         if(filas.length===0){
 
@@ -8980,7 +9046,7 @@ async function descargarMesXLSX(){
             const totalMes = filas.reduce((a, r) => a + (Number(r.total) || 0), 0);
 
             const filasResumen = [
-                [`Resumen de ${mes} ${anioVer()}`],
+                [`Resumen de ${mes} ${anio}`],
                 [],
                 ["Culto", "Cantidad de cultos", "Asistencia total", "Promedio por culto"],
                 ...grupos.map(g => [etiquetaGrupo(g), g.cantidad, g.suma, g.promedio]),
@@ -9007,7 +9073,7 @@ async function descargarMesXLSX(){
 
         XLSX.writeFile(
             libro,
-            `Asistencia_${mes}_${anioVer()}.xlsx`
+            `Asistencia_${mes}_${anio}.xlsx`
         );
 
 
@@ -9038,8 +9104,15 @@ async function descargarMesXLSX(){
 
 
 
-async function verAsistencia(mes){
-
+async function verAsistencia(mes, panel = panelVerActual){
+    vistaAsistencia?.controlador.abort();
+    const vista = {
+        mes,
+        anio: anioVer(),
+        iglesiaId: App.esSuperAdmin ? App.iglesiaVisualizada?.id ?? null : null,
+        controlador: new AbortController()
+    };
+    vistaAsistencia = vista;
     showLoading(true);
 
     const listado = document.getElementById("listado");
@@ -9050,163 +9123,29 @@ async function verAsistencia(mes){
     document.querySelectorAll("#verTabs button").forEach(b => b.classList.toggle("activo", b.dataset.tab === "registros"));
 
     try{
+        const { iglesiaId, anio, controlador } = vista;
+        const { primera, formato, rpcSinFiltros } = await metadatosFechasAsistencia(iglesiaId);
+        if(vista !== vistaAsistencia) return;
+        vista.formato = formato;
 
-        console.log("===== VER ASISTENCIA =====");
-        console.log("Usuario autenticado:", App.usuario?.id);
-        console.log("Perfil:", App.perfil?.id);
-        console.log("Iglesia perfil:", App.perfil?.iglesia_id);
-        console.log("Iglesia objeto:", App.iglesia?.id);
-        console.log("Iglesia visualizada:", App.iglesiaVisualizada?.id);
-
-
-        // =========================================================
-        // OBTENER DATOS
-        // =========================================================
-
-        let data;
-        let error;
-
-
-        // =========================================================
-        // SUPERADMIN → IGLESIA SELECCIONADA
-        // =========================================================
-
-        if(
-            App.esSuperAdmin &&
-            App.iglesiaVisualizada?.id
-        ){
-
-            console.log(
-                "🏛️ SUPERADMIN - consultando iglesia:",
-                App.iglesiaVisualizada.id
-            );
-
-            const resultado =
-                await supabase.rpc(
-                    "listar_asistencias_iglesia_superadmin",
-                    {
-                        p_iglesia_id:
-                            App.iglesiaVisualizada.id
-                    }
-                );
-
-            data = resultado.data;
-            error = resultado.error;
-
-
-            // =====================================================
-            // ADAPTAR SOLO LOS DATOS
-            //
-            // NO TOCAMOS EL HTML ORIGINAL.
-            //
-            // La RPC devuelve:
-            //     usuario_nombre
-            //
-            // La interfaz original espera:
-            //     r.perfiles.nombre
-            //
-            // También conservamos r.usuario para compartir.
-            // =====================================================
-
-            if(
-                !error &&
-                Array.isArray(data)
-            ){
-
-                data = data.map(r => {
-
-                    return {
-
-                        ...r,
-
-                        usuario:
-                            r.usuario_nombre ||
-                            "Sin nombre",
-
-                        perfiles: {
-
-                            // null → se usa el nombre de la app anterior si es un registro migrado
-                            nombre:
-                                r.usuario_nombre ||
-                                null
-
-                        }
-
-                    };
-
-                });
-
-            }
-
+        if(rpcSinFiltros){
+            const { data, error } = await supabase.rpc("listar_asistencias_iglesia_superadmin", { p_iglesia_id: iglesiaId })
+                .abortSignal(controlador.signal);
+            if(vista !== vistaAsistencia) return;
+            if(error) throw error;
+            vista.historialRpc = data.map(adaptarAsistenciaSuperadmin);
+            const fechas = vista.historialRpc.map(fechaDeRegistro).map(f => f.getTime()).filter(Number.isFinite);
+            actualizarSelectAnio(fechas.length ? new Date(Math.min(...fechas)) : null);
+            vista.filas = registrosDelMes(vista.historialRpc, mes, anio);
+        }else{
+            actualizarSelectAnio(primera);
+            vista.filas = await leerRangoAsistencias(iglesiaId, rangoMesAsistencia(mes, anio, formato), {
+                signal: controlador.signal
+            });
+            if(iglesiaId) vista.filas = vista.filas.map(adaptarAsistenciaSuperadmin);
         }
-
-
-        // =========================================================
-        // USUARIO NORMAL
-        //
-        // CONSULTA ORIGINAL SIN CAMBIOS
-        // =========================================================
-
-        else{
-
-            const resultado =
-                await supabase
-                    .from("asistencias")
-                    .select(`
-                        *,
-                        perfiles!usuario_id (
-                            nombre
-                        )
-                    `)
-                    .order(
-                        "fecha",
-                        {
-                            ascending:false
-                        }
-                    );
-
-            data = resultado.data;
-            error = resultado.error;
-
-        }
-
-
-        console.log(data);
-
-
-        // =========================================================
-        // ERROR
-        // =========================================================
-
-        if(error){
-
-            console.error(error);
-
-            listado.innerHTML =
-                `<div class="row">
-                    ⚠️ Error obteniendo datos.
-                </div>`;
-
-            return;
-
-        }
-
-
-        // =========================================================
-        // FILTRAR POR MES
-        // =========================================================
-
-        actualizarSelectAnio(data);
-
-        const filas = data.filter(r=>{
-
-            const fecha = new Date(r.fecha);
-
-            return meses[fecha.getMonth()] === mes &&
-                fecha.getFullYear() === anioVer();
-
-        });
-
+        if(vista !== vistaAsistencia) return;
+        const filas = vista.filas;
 
         if(filas.length===0){
 
@@ -9254,7 +9193,7 @@ async function verAsistencia(mes){
 
 <small>📅 ${fechaEsc}</small>
 
-${htmlExtrasRegistro(r, data)}
+${htmlExtrasRegistro(r, vista.historialRpc || filas)}
 
 </div>
 
@@ -9345,38 +9284,26 @@ onclick="eliminarAsistencia('${r.id}')">
 
         }).join("");
 
-        // 11. Resumen y comparativo del mes (solo se agrega arriba)
-        // Organizar en pestañas: Registros · Resumen · Gráficas · Categorías
-        try{
+        const registrosHTML = listado.innerHTML;
+        listado.innerHTML = `
+            <div class="verPanel" data-panel="registros">${registrosHTML}</div>
+            <div class="verPanel" data-panel="resumen"></div>
+            <div class="verPanel" data-panel="graficas"></div>
+            <div class="verPanel" data-panel="categorias"></div>`;
 
-            const registrosHTML = listado.innerHTML;
-
-            const est = htmlEstadisticas(filas, data, mes, anioVer());
-
-            listado.innerHTML = `
-                <div class="verPanel" data-panel="registros">${registrosHTML}</div>
-                <div class="verPanel" data-panel="resumen">${htmlResumenMes(filas, data, mes)}${est.dias}</div>
-                <div class="verPanel" data-panel="graficas">${est.graficas}</div>
-                <div class="verPanel" data-panel="categorias">${est.categorias}</div>`;
-
-            const tabReg = document.querySelector('#verTabs button[data-tab="registros"] .tabCuenta');
-
-            if(tabReg) tabReg.textContent = filas.length;
-
-        }catch(e){
-            console.error("Resumen del mes:", e);
-        }
+        if(tabCuenta) tabCuenta.textContent = filas.length;
 
         listado.querySelectorAll("[data-editar-asistencia]").forEach(boton => {
             const registro = filas[Number(boton.dataset.editarAsistencia)];
             boton.addEventListener("click", () => editarAsistencia(registro));
         });
 
-        mostrarPanelVer(panelVerActual);
+        mostrarPanelVer(panel);
 
     }
     catch(e){
 
+        if(vista !== vistaAsistencia) return;
         console.error(e);
 
         listado.innerHTML =
@@ -9387,7 +9314,7 @@ onclick="eliminarAsistencia('${r.id}')">
     }
     finally{
 
-        showLoading(false);
+        if(vista === vistaAsistencia) showLoading(false);
 
     }
 
@@ -12695,7 +12622,7 @@ function anioSeleccionado(){
 
 }
 
-function actualizarSelectAnio(data){
+function actualizarSelectAnio(primeraFecha){
 
     const sel = document.getElementById("selectAnio");
 
@@ -12703,10 +12630,11 @@ function actualizarSelectAnio(data){
 
     const anios = new Set([new Date().getFullYear(), anioVerSeleccionado]);
 
-    (data || []).forEach(r => {
-        const y = fechaDeRegistro(r).getFullYear();
-        if(y) anios.add(y);
-    });
+    const primerAnio = primeraFecha ? new Date(primeraFecha).getFullYear() : NaN;
+    if(Number.isFinite(primerAnio)){
+        const actual = new Date().getFullYear();
+        for(let y = Math.min(primerAnio, actual); y <= Math.max(primerAnio, actual); y++) anios.add(y);
+    }
 
     const lista = [...anios].sort((a, b) => b - a);
 
@@ -13066,6 +12994,56 @@ function mostrarPanelVer(panel){
 
     if(pantalla) pantalla.scrollTop = 0;
 
+    if(panel !== "registros") cargarPanelAsistencia(panel, vistaAsistencia);
+
+}
+
+async function cargarPanelAsistencia(panel, vista){
+    const destino = document.querySelector(`#listado .verPanel[data-panel="${panel}"]`);
+    if(!vista?.filas || !destino || destino.dataset.carga) return;
+    destino.dataset.carga = "pendiente";
+    destino.innerHTML = '<div class="row">Cargando…</div>';
+
+    try{
+        const { mes, anio, iglesiaId, filas, formato, historialRpc, controlador } = vista;
+        let todos = historialRpc;
+
+        if(!todos && panel === "graficas"){
+            const rangoAnio = {
+                desde: limiteConsultaAsistencia(new Date(anio, 0, 1), formato),
+                hasta: limiteConsultaAsistencia(new Date(anio + 1, 0, 1), formato)
+            };
+            const otrosMeses = await leerRangoAsistencias(iglesiaId, rangoAnio, {
+                columnas: "fecha,total", excluir: rangoMesAsistencia(mes, anio, formato), signal: controlador.signal
+            });
+            todos = [...filas, ...otrosMeses];
+        }else if(!todos){
+            const previo = mesAnteriorDe(mes, anio);
+            // Resumen y Categorías reutilizan la misma consulta del mes anterior.
+            if(!vista.consultaMesAnterior){
+                vista.consultaMesAnterior = leerRangoAsistencias(
+                    iglesiaId, rangoMesAsistencia(previo.mes, previo.anio, formato),
+                    { columnas: "*", signal: controlador.signal }
+                ).catch(error => {
+                    vista.consultaMesAnterior = null;
+                    throw error;
+                });
+            }
+            todos = [...filas, ...await vista.consultaMesAnterior];
+        }
+
+        if(vista !== vistaAsistencia) return;
+        const estadisticas = htmlEstadisticas(filas, todos, mes, anio);
+        destino.innerHTML = panel === "resumen"
+            ? htmlResumenMes(filas, todos, mes) + estadisticas.dias
+            : estadisticas[panel];
+        destino.dataset.carga = "lista";
+    }catch(e){
+        if(vista !== vistaAsistencia) return;
+        console.error(e);
+        delete destino.dataset.carga;
+        destino.innerHTML = '<div class="row">⚠️ Error obteniendo datos.</div>';
+    }
 }
 
 
