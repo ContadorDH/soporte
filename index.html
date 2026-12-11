@@ -278,20 +278,20 @@ header > button {
 #appTitleText {
   display: block;
   min-width: 0;
-  max-width: 100%;
+  width: 100%;
   min-height: 44px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font: inherit;
-  font-size: clamp(1.1rem, 5vw, 2rem);
+  font-size: 2.125rem;
   font-weight: 600;
-  letter-spacing: 0.3px;
+  letter-spacing: .015em;
   text-align: center;
   text-shadow: 0 0 6px rgba(255, 255, 255, 0.4);
   animation: fadeInTitle 0.6s ease-in-out;
-  padding: 0.35em 0 0;
-  line-height: 1.25;
+  padding: 0;
+  line-height: 1.2;
   color: inherit;
   background: none;
   border: 0;
@@ -742,7 +742,6 @@ main {
       color: var(--muted);
       margin: 0 0 18px;
     }
-    #popupAlertTitle, #popupAlertMsg { overflow-wrap: anywhere; }
     #popupConfirm button, #popupAlert button, #popupUsuario button {
       background: var(--primary);
       color: #fff;
@@ -781,10 +780,6 @@ main {
     grid-template-columns: 44px minmax(0, 1fr) auto;
     gap: 8px;
     padding: 0 10px;
-  }
-
-  #appTitleText {
-    font-size: 0.95rem;
   }
 
   #installBtn {
@@ -2475,6 +2470,64 @@ ADMINISTRAR USUARIOS
   font-weight: 600;
 }
 
+#detalleEncabezado {
+  border: 0;
+  background: var(--popup-bg);
+  color: var(--text);
+  max-width: calc(100% - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right)));
+  max-height: calc(100% - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)));
+  overflow-wrap: anywhere;
+}
+
+#detalleEncabezado::backdrop { background: rgba(0, 0, 0, .55); }
+#detalleEncabezado select { border-color: var(--muted); }
+#detalleEncabezado button { width: 100%; background: var(--primary-dark); color: #fff; }
+
+#detalleEncabezado .opcionAlternar {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  margin-bottom: 8px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#detalleEncabezado .opcionAlternar input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: 0;
+  opacity: 0;
+}
+
+#detalleEncabezado .pistaAlternar {
+  flex: 0 0 44px;
+  height: 26px;
+  padding: 3px;
+  border-radius: 20px;
+  background: var(--muted);
+}
+
+#detalleEncabezado .pistaAlternar::before {
+  content: "";
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+#alternarEncabezado:checked + .pistaAlternar { background: var(--primary-dark); }
+#alternarEncabezado:checked + .pistaAlternar::before { transform: translateX(18px); }
+#alternarEncabezado:focus-visible + .pistaAlternar {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 /* Modal subir */
 .subirAviso{
   background:#fff7ed;
@@ -3431,7 +3484,8 @@ Cancelar
 
  <div id="headerCenter">
   <button id="appTitleText" type="button" onclick="mostrarDetalleCultoDeHoy()"
-          aria-label="Ver el nombre completo de la iglesia y el culto de hoy">Asistencia</button>
+          aria-haspopup="dialog" aria-controls="detalleEncabezado"
+          aria-label="Ver el culto de hoy y las opciones del encabezado">Asistencia</button>
 </div>
 
   <div id="headerRight">
@@ -3925,6 +3979,26 @@ style="
 
 
 
+
+<dialog id="detalleEncabezado" class="modalCard" aria-labelledby="detalleTituloIglesia" aria-describedby="detalleCultoHoy">
+    <h2 id="detalleTituloIglesia"></h2>
+    <p id="detalleCultoHoy"></p>
+    <label class="opcionAlternar">
+        <span>Alternar iglesia y culto</span>
+        <input id="alternarEncabezado" type="checkbox" role="switch" onchange="guardarPreferenciasEncabezado()">
+        <span class="pistaAlternar" aria-hidden="true"></span>
+    </label>
+    <label class="subirLabel" for="intervaloEncabezado">Cambiar cada</label>
+    <select id="intervaloEncabezado" onchange="guardarPreferenciasEncabezado()">
+        <option value="5">5 segundos</option>
+        <option value="10" selected>10 segundos</option>
+        <option value="20">20 segundos</option>
+        <option value="30">30 segundos</option>
+    </select>
+    <form method="dialog">
+        <button type="submit" autofocus>Cerrar</button>
+    </form>
+</dialog>
 
 <!-- CONFIGURAR CULTOS -->
 <div id="modalCultos" class="modalOverlay oculto" role="dialog" aria-modal="true" aria-labelledby="tituloConfigCultos">
@@ -11912,6 +11986,37 @@ function cultoPredeterminado(dia){
     return leerConfiguracionCultos()[dia] || "";
 }
 
+const CLAVE_PREFERENCIAS_ENCABEZADO = "preferenciasEncabezadoCulto";
+const preferenciasEncabezado = { alternar: true, segundos: 10 };
+try{
+    const guardadas = JSON.parse(localStorage.getItem(CLAVE_PREFERENCIAS_ENCABEZADO) || "null");
+    if(guardadas){
+        preferenciasEncabezado.alternar = guardadas.alternar !== false;
+        if([5, 10, 20, 30].includes(guardadas.segundos)){
+            preferenciasEncabezado.segundos = guardadas.segundos;
+        }
+    }
+}catch(e){}
+
+function ajustarTextoEncabezado(){
+    const titulo = document.getElementById("appTitleText");
+    titulo.style.removeProperty("font-size");
+
+    const ancho = titulo.clientWidth;
+    const anchoTexto = titulo.scrollWidth;
+    if(!ancho || anchoTexto <= ancho) return;
+
+    const maximo = parseFloat(getComputedStyle(titulo).fontSize);
+    const minimo = parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.9375;
+    titulo.style.fontSize = `${Math.max(minimo, maximo * (ancho - 1) / anchoTexto)}px`;
+}
+
+if(typeof ResizeObserver === "function"){
+    new ResizeObserver(ajustarTextoEncabezado).observe(document.getElementById("headerCenter"));
+}else{
+    window.addEventListener("resize", ajustarTextoEncabezado);
+}
+
 let rotacionTituloCulto;
 
 function actualizarEncabezadoCulto(){
@@ -11923,7 +12028,8 @@ function actualizarEncabezadoCulto(){
     const culto = cultoPredeterminado(dia);
 
     titulo.textContent = iglesia;
-    if(!culto || culto === iglesia) return;
+    ajustarTextoEncabezado();
+    if(!preferenciasEncabezado.alternar || !culto || culto === iglesia) return;
 
     let mostrarCulto = false;
     rotacionTituloCulto = setInterval(() => {
@@ -11933,7 +12039,8 @@ function actualizarEncabezadoCulto(){
         }
         mostrarCulto = !mostrarCulto;
         titulo.textContent = mostrarCulto ? culto : iglesia;
-    }, 5000);
+        ajustarTextoEncabezado();
+    }, preferenciasEncabezado.segundos * 1000);
 }
 
 function mostrarDetalleCultoDeHoy(){
@@ -11944,12 +12051,30 @@ function mostrarDetalleCultoDeHoy(){
     const culto = cultoPredeterminado(hoy.getDay());
     const iglesia = App.iglesia?.nombre || "Asistencia";
 
-    mostrarAlerta(
-        iglesia,
-        culto
-            ? `Hoy, ${fecha}, el culto es «${culto}». Este nombre se propondrá para la asistencia de hoy. Puedes modificarlo antes de subirla.`
-            : `Hoy, ${fecha}, no hay un culto configurado. Puedes escribir el nombre al subir la asistencia.`
-    );
+    document.getElementById("detalleTituloIglesia").textContent = iglesia;
+    document.getElementById("detalleCultoHoy").textContent = culto
+        ? `Hoy, ${fecha}, el culto es «${culto}». Este nombre se propondrá para la asistencia de hoy. Puedes modificarlo antes de subirla.`
+        : `Hoy, ${fecha}, no hay un culto configurado. Puedes escribir el nombre al subir la asistencia.`;
+
+    document.getElementById("alternarEncabezado").checked = preferenciasEncabezado.alternar;
+    const intervalo = document.getElementById("intervaloEncabezado");
+    intervalo.value = preferenciasEncabezado.segundos;
+    intervalo.disabled = !preferenciasEncabezado.alternar;
+
+    document.getElementById("detalleEncabezado").showModal();
+}
+
+function guardarPreferenciasEncabezado(){
+    preferenciasEncabezado.alternar = document.getElementById("alternarEncabezado").checked;
+    const intervalo = document.getElementById("intervaloEncabezado");
+    preferenciasEncabezado.segundos = Number(intervalo.value);
+    intervalo.disabled = !preferenciasEncabezado.alternar;
+
+    try{
+        localStorage.setItem(CLAVE_PREFERENCIAS_ENCABEZADO, JSON.stringify(preferenciasEncabezado));
+    }catch(e){}
+
+    actualizarEncabezadoCulto();
 }
 
 function abrirConfiguracionCultos(){
