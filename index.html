@@ -27,6 +27,9 @@
   function setAppHeight() {
     document.documentElement.style.setProperty('--app-height', window.innerHeight + 'px');
   }
+  if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) {
+    document.documentElement.classList.add('pwa-instalada');
+  }
   setAppHeight();
   window.addEventListener('resize', setAppHeight);
   window.addEventListener('orientationchange', setAppHeight);
@@ -2820,6 +2823,91 @@ ADMINISTRAR USUARIOS
     overflow-y: auto !important;
     overflow-x: hidden !important;
   }
+
+  @media (any-pointer: coarse) {
+    /* Ajustes al abrir la PWA desde su icono. */
+    .pwa-instalada {
+      --pwa-top: env(safe-area-inset-top, 0px);
+      --pwa-right: env(safe-area-inset-right, 0px);
+      --pwa-bottom: env(safe-area-inset-bottom, 0px);
+      --pwa-left: env(safe-area-inset-left, 0px);
+    }
+
+    .pwa-instalada body {
+      height: var(--app-height, 100%) !important;
+      padding-inline: var(--pwa-left) var(--pwa-right);
+    }
+
+    .pwa-instalada body > header {
+      height: calc(64px + var(--pwa-top));
+      flex-basis: calc(64px + var(--pwa-top));
+      padding-top: var(--pwa-top);
+    }
+
+    .pwa-instalada #menu {
+      max-width: 100%;
+      height: var(--app-height, 100%);
+      padding: calc(24px + var(--pwa-top)) var(--pwa-right)
+        calc(16px + var(--pwa-bottom)) var(--pwa-left);
+      overflow-y: auto;
+    }
+
+    .pwa-instalada #verPantalla {
+      top: calc(64px + var(--pwa-top));
+      right: var(--pwa-right);
+      bottom: var(--pwa-bottom);
+      left: var(--pwa-left);
+    }
+
+    .pwa-instalada #verHeader {
+      flex-wrap: wrap;
+    }
+
+    .pwa-instalada #verHeader #selectMes,
+    .pwa-instalada #verHeader #selectAnio {
+      min-width: 0;
+    }
+
+    .pwa-instalada #verHeader #selectMes {
+      max-width: 100%;
+    }
+
+    .pwa-instalada #loginScreen,
+    .pwa-instalada #churchScreen,
+    .pwa-instalada .modalOverlay {
+      height: var(--app-height, 100%);
+      overflow-y: auto;
+      padding: calc(12px + var(--pwa-top)) calc(12px + var(--pwa-right))
+        calc(12px + var(--pwa-bottom)) calc(12px + var(--pwa-left));
+    }
+
+    .pwa-instalada #loginScreen {
+      justify-content: flex-start;
+    }
+
+    .pwa-instalada #loginBox,
+    .pwa-instalada #churchScreen > div {
+      max-width: 100% !important;
+      flex: 0 0 auto;
+      margin: auto;
+    }
+
+    .pwa-instalada #loginBox input,
+    .pwa-instalada .modalCard {
+      max-width: 100%;
+    }
+
+    .pwa-instalada .modalCard {
+      max-height: 100%;
+    }
+
+    .pwa-instalada #superAdminScreen,
+    .pwa-instalada #notifAdminScreen,
+    .pwa-instalada #usuariosAdminScreen,
+    .pwa-instalada #editarUsuarioScreen {
+      padding: var(--pwa-top) var(--pwa-right) var(--pwa-bottom) var(--pwa-left);
+    }
+  }
 </style>
 
 
@@ -3455,7 +3543,7 @@ style="
     width:98%;
     margin-top:0;
     margin-bottom:0;
-    padding-bottom:calc(env(safe-area-inset-bottom) + 6px);
+    padding-bottom:calc(var(--pwa-bottom, env(safe-area-inset-bottom)) + 6px);
     flex:0 0 auto;
 ">
     <button 
