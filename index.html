@@ -279,17 +279,28 @@ header > button {
   display: block;
   min-width: 0;
   max-width: 100%;
+  min-height: 44px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font: inherit;
   font-size: clamp(1.1rem, 5vw, 2rem);
   font-weight: 600;
   letter-spacing: 0.3px;
   text-align: center;
   text-shadow: 0 0 6px rgba(255, 255, 255, 0.4);
   animation: fadeInTitle 0.6s ease-in-out;
-  padding-top: 0.35em;
+  padding: 0.35em 0 0;
   line-height: 1.25;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+#appTitleText:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
 }
 
 #headerRight {
@@ -731,6 +742,7 @@ main {
       color: var(--muted);
       margin: 0 0 18px;
     }
+    #popupAlertTitle, #popupAlertMsg { overflow-wrap: anywhere; }
     #popupConfirm button, #popupAlert button, #popupUsuario button {
       background: var(--primary);
       color: #fff;
@@ -2431,19 +2443,36 @@ ADMINISTRAR USUARIOS
 .verPanel.activo{ display:flex; animation:panelIn .2s ease; }
 @keyframes panelIn{ from{ opacity:0; transform:translateY(6px); } to{ opacity:1; transform:none; } }
 
-#cultoDelDia {
-  width: 95%;
-  max-width: 440px;
-  flex: 0 0 auto;
-  margin: 0;
-  padding: 6px 10px;
-  border-radius: 10px;
+#modalCultos .modalCard {
+  background: var(--popup-bg);
+  color: var(--text);
+}
+
+#modalCultos input,
+#modalCultos select {
   background: var(--card);
-  color: var(--primary);
-  text-align: center;
-  font-size: .9rem;
-  font-weight: 700;
-  overflow-wrap: anywhere;
+  color: var(--text);
+  border-color: var(--muted);
+}
+
+#modalCultos input::placeholder { color: var(--muted); }
+#modalCultos input:focus-visible,
+#modalCultos select:focus-visible { outline: 2px solid var(--primary); }
+
+#modalCultos .accionesCultos {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+#modalCultos .accionesCultos button { flex: 1; }
+#modalCultos .cerrarCultos { background: var(--bg); color: var(--text); }
+#modalCultos .guardarCultos { background: var(--primary-dark); color: #fff; }
+
+#estadoConfigCultos {
+  color: var(--text);
+  text-align: left;
+  font-weight: 600;
 }
 
 /* Modal subir */
@@ -3401,7 +3430,8 @@ Cancelar
   <button aria-label="menu" onclick="toggleMenu()">☰</button>
 
  <div id="headerCenter">
-  <div id="appTitleText">Asistencia</div>
+  <button id="appTitleText" type="button" onclick="mostrarDetalleCultoDeHoy()"
+          aria-label="Ver el nombre completo de la iglesia y el culto de hoy">Asistencia</button>
 </div>
 
   <div id="headerRight">
@@ -3419,7 +3449,7 @@ Cancelar
 
 <nav id="menu" aria-hidden="true">
   <button class="item" onclick="abrirVerPantalla()">👁️ Ver asistencia</button>
-  <button class="item" onclick="abrirConfiguracionCultos()">⛪ Configurar cultos</button>
+  <button class="item" onclick="abrirConfiguracionCultos()"><span aria-hidden="true">📅</span> Configurar cultos</button>
   <button class="item" id="btnMultiMenu" onclick="abrirMultiContador()">👥 Multi-contador</button>
   <button class="item" onclick="descargarMesXLSX()">⬇️ Descargar (Excel)</button>
 <button class="item" onclick="refrescarPagina()">🔄 Refrescar</button>
@@ -3472,8 +3502,6 @@ padding:clamp(4px, 1vh, 8px) 0;
 
   <!-- Aviso de nueva versión -->
   <div id="updateBar" onclick="aplicarActualizacion()">🔄 Nueva versión · <b>Toca para actualizar</b></div>
-
-  <p id="cultoDelDia" hidden></p>
 
   <!-- Aviso de conexión (solo visible sin internet / al volver) -->
   <div id="offlineBar">📡 Sin conexión · tu conteo se conserva</div>
@@ -3901,7 +3929,7 @@ style="
 <!-- CONFIGURAR CULTOS -->
 <div id="modalCultos" class="modalOverlay oculto" role="dialog" aria-modal="true" aria-labelledby="tituloConfigCultos">
     <div class="modalCard">
-        <h2 id="tituloConfigCultos">⛪ Configurar cultos</h2>
+        <h2 id="tituloConfigCultos"><span aria-hidden="true">📅</span> Configurar cultos</h2>
         <p>El nombre se propondrá al subir asistencia. Si ese día hay un culto distinto, puedes cambiarlo antes de subir.</p>
         <form id="formCultos" onsubmit="guardarConfiguracionCultos(event)">
             <label class="subirLabel" for="configCultoDia">Día de la semana</label>
@@ -3910,9 +3938,10 @@ style="
             <input id="configCultoNombre" name="nombre" maxlength="60" autocomplete="off"
                    placeholder="Ej. Culto de damas Dorcas" oninput="editarCultoConfigurado()">
             <p>Deja el nombre vacío para quitar el predeterminado de ese día.</p>
-            <div style="display:flex;gap:10px;">
-                <button type="button" style="flex:1;background:#888;color:#fff;" onclick="cerrarConfiguracionCultos()">Cancelar</button>
-                <button type="submit" style="flex:1;background:var(--primary);color:#fff;">Guardar</button>
+            <div id="estadoConfigCultos" role="status"></div>
+            <div class="accionesCultos">
+                <button type="button" class="cerrarCultos" onclick="cerrarConfiguracionCultos()">Cerrar</button>
+                <button type="submit" class="guardarCultos">Guardar</button>
             </div>
         </form>
     </div>
@@ -8332,23 +8361,8 @@ function cerrarModalRecuperarPassword(){
 
 
 function aplicarTituloApp(){
-
-    const nombreIglesia =
-        App.iglesia?.nombre || "Asistencia";
-
-    const titulo =
-        `${nombreIglesia}`;
-
-    const el = document.getElementById("appTitleText");
-
-    if(el){
-        el.textContent = titulo;
-    }
-
-    document.title = nombreIglesia;
-
-    actualizarCultoDelDia();
-
+    document.title = App.iglesia?.nombre || "Asistencia";
+    actualizarEncabezadoCulto();
 }
 
 function esPWAInstalada() {
@@ -11898,11 +11912,44 @@ function cultoPredeterminado(dia){
     return leerConfiguracionCultos()[dia] || "";
 }
 
-function actualizarCultoDelDia(){
-    const nombre = cultoPredeterminado(new Date().getDay());
-    const aviso = document.getElementById("cultoDelDia");
-    aviso.textContent = nombre ? `Culto de hoy · ${nombre}` : "";
-    aviso.hidden = !nombre;
+let rotacionTituloCulto;
+
+function actualizarEncabezadoCulto(){
+    clearInterval(rotacionTituloCulto);
+
+    const titulo = document.getElementById("appTitleText");
+    const iglesia = App.iglesia?.nombre || "Asistencia";
+    const dia = new Date().getDay();
+    const culto = cultoPredeterminado(dia);
+
+    titulo.textContent = iglesia;
+    if(!culto || culto === iglesia) return;
+
+    let mostrarCulto = false;
+    rotacionTituloCulto = setInterval(() => {
+        if(new Date().getDay() !== dia){
+            actualizarEncabezadoCulto();
+            return;
+        }
+        mostrarCulto = !mostrarCulto;
+        titulo.textContent = mostrarCulto ? culto : iglesia;
+    }, 5000);
+}
+
+function mostrarDetalleCultoDeHoy(){
+    const hoy = new Date();
+    const fecha = hoy.toLocaleDateString("es-CO", {
+        weekday: "long", day: "numeric", month: "long"
+    });
+    const culto = cultoPredeterminado(hoy.getDay());
+    const iglesia = App.iglesia?.nombre || "Asistencia";
+
+    mostrarAlerta(
+        iglesia,
+        culto
+            ? `Hoy, ${fecha}, el culto es «${culto}». Este nombre se propondrá para la asistencia de hoy. Puedes modificarlo antes de subirla.`
+            : `Hoy, ${fecha}, no hay un culto configurado. Puedes escribir el nombre al subir la asistencia.`
+    );
 }
 
 function abrirConfiguracionCultos(){
@@ -11924,11 +11971,13 @@ function abrirConfiguracionCultos(){
 function mostrarCultoConfigurado(){
     const dia = document.getElementById("configCultoDia").value;
     document.getElementById("configCultoNombre").value = borradorCultos[dia] ?? cultoPredeterminado(dia);
+    document.getElementById("estadoConfigCultos").textContent = "";
 }
 
 function editarCultoConfigurado(){
     const dia = document.getElementById("configCultoDia").value;
     borradorCultos[dia] = document.getElementById("configCultoNombre").value;
+    document.getElementById("estadoConfigCultos").textContent = "";
 }
 
 function cerrarConfiguracionCultos(){
@@ -11953,8 +12002,10 @@ function guardarConfiguracionCultos(evento){
         return mostrarAlerta("Configurar cultos", "El dispositivo no pudo guardar los nombres. Intenta de nuevo.");
     }
 
-    cerrarConfiguracionCultos();
-    actualizarCultoDelDia();
+    borradorCultos = {};
+    mostrarCultoConfigurado();
+    document.getElementById("estadoConfigCultos").textContent = "Cambios guardados. Puedes configurar otro día.";
+    actualizarEncabezadoCulto();
 }
 
 
@@ -12447,7 +12498,7 @@ document.addEventListener("visibilitychange", () => {
 
     if(document.visibilityState !== "visible") return;
 
-    actualizarCultoDelDia();
+    actualizarEncabezadoCulto();
 
     procesarCola();
 
