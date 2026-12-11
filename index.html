@@ -343,6 +343,7 @@ header > button {
       transition: left .25s ease;
       z-index: 90;
       padding: 24px 0 16px;
+      overflow-y: auto;
       display: flex;
       flex-direction: column;
     }
@@ -2430,6 +2431,21 @@ ADMINISTRAR USUARIOS
 .verPanel.activo{ display:flex; animation:panelIn .2s ease; }
 @keyframes panelIn{ from{ opacity:0; transform:translateY(6px); } to{ opacity:1; transform:none; } }
 
+#cultoDelDia {
+  width: 95%;
+  max-width: 440px;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--primary);
+  text-align: center;
+  font-size: .9rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
 /* Modal subir */
 .subirAviso{
   background:#fff7ed;
@@ -3403,6 +3419,7 @@ Cancelar
 
 <nav id="menu" aria-hidden="true">
   <button class="item" onclick="abrirVerPantalla()">👁️ Ver asistencia</button>
+  <button class="item" onclick="abrirConfiguracionCultos()">⛪ Configurar cultos</button>
   <button class="item" id="btnMultiMenu" onclick="abrirMultiContador()">👥 Multi-contador</button>
   <button class="item" onclick="descargarMesXLSX()">⬇️ Descargar (Excel)</button>
 <button class="item" onclick="refrescarPagina()">🔄 Refrescar</button>
@@ -3455,6 +3472,8 @@ padding:clamp(4px, 1vh, 8px) 0;
 
   <!-- Aviso de nueva versión -->
   <div id="updateBar" onclick="aplicarActualizacion()">🔄 Nueva versión · <b>Toca para actualizar</b></div>
+
+  <p id="cultoDelDia" hidden></p>
 
   <!-- Aviso de conexión (solo visible sin internet / al volver) -->
   <div id="offlineBar">📡 Sin conexión · tu conteo se conserva</div>
@@ -3878,6 +3897,26 @@ style="
 
 
 
+
+<!-- CONFIGURAR CULTOS -->
+<div id="modalCultos" class="modalOverlay oculto" role="dialog" aria-modal="true" aria-labelledby="tituloConfigCultos">
+    <div class="modalCard">
+        <h2 id="tituloConfigCultos">⛪ Configurar cultos</h2>
+        <p>El nombre se propondrá al subir asistencia. Si ese día hay un culto distinto, puedes cambiarlo antes de subir.</p>
+        <form id="formCultos" onsubmit="guardarConfiguracionCultos(event)">
+            <label class="subirLabel" for="configCultoDia">Día de la semana</label>
+            <select id="configCultoDia" name="dia" onchange="mostrarCultoConfigurado()"></select>
+            <label class="subirLabel" for="configCultoNombre">Nombre predeterminado</label>
+            <input id="configCultoNombre" name="nombre" maxlength="60" autocomplete="off"
+                   placeholder="Ej. Culto de damas Dorcas" oninput="editarCultoConfigurado()">
+            <p>Deja el nombre vacío para quitar el predeterminado de ese día.</p>
+            <div style="display:flex;gap:10px;">
+                <button type="button" style="flex:1;background:#888;color:#fff;" onclick="cerrarConfiguracionCultos()">Cancelar</button>
+                <button type="submit" style="flex:1;background:var(--primary);color:#fff;">Guardar</button>
+            </div>
+        </form>
+    </div>
+</div>
 
 <!-- SUBIR ASISTENCIA (culto, visitantes, nota) -->
 <div id="modalSubir" class="modalOverlay oculto">
@@ -8308,6 +8347,8 @@ function aplicarTituloApp(){
 
     document.title = nombreIglesia;
 
+    actualizarCultoDelDia();
+
 }
 
 function esPWAInstalada() {
@@ -11833,6 +11874,90 @@ function htmlCambio(pct){
 }
 
 
+/* ---------- Nombres predeterminados por iglesia y día ---------- */
+
+let borradorCultos = {};
+
+function claveConfiguracionCultos(){
+    const id = App.iglesia?.id;
+    return id ? `cultosPredeterminados:${id}` : null;
+}
+
+function leerConfiguracionCultos(){
+    const clave = claveConfiguracionCultos();
+    if(!clave) return {};
+
+    try{
+        return JSON.parse(localStorage.getItem(clave) || "{}") || {};
+    }catch(e){
+        return {};
+    }
+}
+
+function cultoPredeterminado(dia){
+    return leerConfiguracionCultos()[dia] || "";
+}
+
+function actualizarCultoDelDia(){
+    const nombre = cultoPredeterminado(new Date().getDay());
+    const aviso = document.getElementById("cultoDelDia");
+    aviso.textContent = nombre ? `Culto de hoy · ${nombre}` : "";
+    aviso.hidden = !nombre;
+}
+
+function abrirConfiguracionCultos(){
+    if(!claveConfiguracionCultos()){
+        return mostrarAlerta("Configurar cultos", "Selecciona tu iglesia para guardar los nombres.");
+    }
+
+    closeMenuIfOpen();
+    borradorCultos = {};
+
+    const dia = document.getElementById("configCultoDia");
+    dia.replaceChildren(...ORDEN_DIAS.map(indice => new Option(DIAS_SEMANA[indice], indice)));
+    dia.value = new Date().getDay();
+    mostrarCultoConfigurado();
+    document.getElementById("modalCultos").classList.remove("oculto");
+    dia.focus();
+}
+
+function mostrarCultoConfigurado(){
+    const dia = document.getElementById("configCultoDia").value;
+    document.getElementById("configCultoNombre").value = borradorCultos[dia] ?? cultoPredeterminado(dia);
+}
+
+function editarCultoConfigurado(){
+    const dia = document.getElementById("configCultoDia").value;
+    borradorCultos[dia] = document.getElementById("configCultoNombre").value;
+}
+
+function cerrarConfiguracionCultos(){
+    document.getElementById("modalCultos").classList.add("oculto");
+}
+
+function guardarConfiguracionCultos(evento){
+    evento.preventDefault();
+    editarCultoConfigurado();
+    const clave = claveConfiguracionCultos();
+    if(!clave) return;
+
+    try{
+        const cultos = { ...leerConfiguracionCultos() };
+        for(const [dia, valor] of Object.entries(borradorCultos)){
+            const nombre = normalizarCulto(valor).slice(0, 60);
+            if(nombre) cultos[dia] = nombre;
+            else delete cultos[dia];
+        }
+        localStorage.setItem(clave, JSON.stringify(cultos));
+    }catch(e){
+        return mostrarAlerta("Configurar cultos", "El dispositivo no pudo guardar los nombres. Intenta de nuevo.");
+    }
+
+    cerrarConfiguracionCultos();
+    actualizarCultoDelDia();
+}
+
+
 /* ---------- Cultos usados (para sugerir) ---------- */
 
 function cultosUsados(){
@@ -11942,7 +12067,7 @@ function abrirModalSubir(resumen, total, callback, extra = {}){
     const inNota = document.getElementById("subirNota");
 
     if(!extra.conservar){
-        inCulto.value = "";
+        inCulto.value = extra.existeHoy ? "" : cultoPredeterminado(dia);
         inVis.value = "";
         inNota.value = "";
     }
@@ -12321,6 +12446,8 @@ function recordarSubir(forzado = false){
 document.addEventListener("visibilitychange", () => {
 
     if(document.visibilityState !== "visible") return;
+
+    actualizarCultoDelDia();
 
     procesarCola();
 
