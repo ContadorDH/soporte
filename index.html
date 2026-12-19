@@ -2882,6 +2882,10 @@ ADMINISTRAR USUARIOS
 }
 .tarjetaIglesia .accionesIglesia.fila2 button:last-child{ color:#c62828; }
 
+/* Fila 2 de la tarjeta: Editar + Activar/Desactivar + Eliminar */
+.tarjetaIglesia .accionesIglesia.fila2{ grid-template-columns:repeat(3,minmax(0,1fr)); }
+@media (max-width:480px){ .tarjetaIglesia .accionesIglesia.fila2{ gap:8px; } }
+
 </style>
 
 <!-- Corrección de área segura superior/inferior para móviles -->
@@ -4103,6 +4107,38 @@ style="
 
 </div>
 
+<div id="modalEditarIglesia" class="modalOverlay oculto">
+
+    <div class="modalCard" style="max-width:420px;">
+
+        <h2>✏️ Editar iglesia</h2>
+
+        <p id="editIglInfo" style="margin:0 0 12px;font-size:13px;color:var(--muted);"></p>
+
+        <label for="editIglNombre" style="display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:4px;">Nombre de la congregación *</label>
+        <input id="editIglNombre" type="text" maxlength="80" autocomplete="off">
+
+        <label for="editIglDescripcion" style="display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:4px;">Descripción</label>
+        <input id="editIglDescripcion" type="text" maxlength="120" placeholder="Ciudad, barrio, etc." autocomplete="off">
+
+        <label for="editIglColor" style="display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:4px;">Color</label>
+        <input id="editIglColor" type="color" value="#0066ff" style="height:44px;padding:4px;">
+
+        <label for="editIglLogo" style="display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:4px;">Logo (enlace https, opcional)</label>
+        <input id="editIglLogo" type="url" placeholder="https://..." autocomplete="off">
+
+        <label for="editIglDistrito" style="display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:4px;">Distrito</label>
+        <select id="editIglDistrito"></select>
+
+        <div style="margin-top:8px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">
+            <button onclick="cerrarEditarIglesia()">Cancelar</button>
+            <button onclick="guardarEditarIglesia()">Guardar cambios</button>
+        </div>
+
+    </div>
+
+</div>
+
 <div id="modalInstalacionesProy" class="modalOverlay oculto">
 
     <div class="modalCard" style="max-width:460px;">
@@ -4989,6 +5025,7 @@ function crearTarjetaIglesia(iglesia){
         </div>
 
         <div class="accionesIglesia fila2">
+            <button onclick="abrirEditarIglesia('${iglesia.id}')">✏️ Editar</button>
             <button onclick="cambiarEstadoIglesia('${iglesia.id}')">${iglesia.activa === false ? "▶️ Activar" : "⏸ Desactivar"}</button>
             <button onclick="eliminarIglesiaAdmin('${iglesia.id}')">🗑 Eliminar</button>
         </div>
@@ -6462,6 +6499,156 @@ async function guardarDistritoIglesia(){
     cerrarModalDistritoIglesia();
     try{ pintarIglesiasAdmin(await cargarDashboardIglesias()); }catch(e){ console.warn(e); }
     mostrarAlerta("✅", "Distrito actualizado.");
+}
+
+// ===== Edición avanzada de una iglesia (superadmin) =====
+let iglesiaEditandoId = null;
+
+async function abrirEditarIglesia(id){
+
+    showBusy("Cargando...", "Datos de la iglesia");
+
+    try{
+
+        const { data, error } = await supabase
+            .from("iglesias")
+            .select("id,nombre,descripcion,color,logo,distrito_id")
+            .eq("id", id)
+            .single();
+
+        if(error) throw error;
+
+        iglesiaEditandoId = String(id);
+
+        const resumen = (App.adminIglesias || []).find(x => String(x.id) === String(id));
+
+        document.getElementById("editIglInfo").textContent = resumen
+            ? `🔑 Clave: ${resumen.codigo || "—"} · 👥 ${resumen.usuarios} usuarios · 📊 ${resumen.asistencias} asistencias`
+            : "";
+
+        document.getElementById("editIglNombre").value = data.nombre || "";
+        document.getElementById("editIglDescripcion").value = data.descripcion || "";
+        document.getElementById("editIglColor").value = /^#[0-9a-f]{6}$/i.test(data.color || "") ? data.color : "#0066ff";
+        document.getElementById("editIglLogo").value = data.logo || "";
+
+        await llenarSelectDistritos("editIglDistrito", data.distrito_id, "Sin distrito");
+
+        document.getElementById("modalEditarIglesia").classList.remove("oculto");
+
+    }
+    catch(err){
+
+        console.error(err);
+
+        mostrarAlerta(
+            "❌",
+            "No fue posible cargar los datos de la iglesia. Verifica que ejecutaste el SQL de edición en Supabase."
+        );
+
+    }
+    finally{
+
+        hideBusy();
+
+    }
+
+}
+
+function cerrarEditarIglesia(){
+
+    document.getElementById("modalEditarIglesia").classList.add("oculto");
+
+    iglesiaEditandoId = null;
+
+}
+
+async function guardarEditarIglesia(){
+
+    if(!iglesiaEditandoId) return;
+
+    const id = iglesiaEditandoId;
+    const nombre = document.getElementById("editIglNombre").value.trim();
+    const descripcion = document.getElementById("editIglDescripcion").value.trim();
+    const color = document.getElementById("editIglColor").value || "#0066ff";
+    const logo = document.getElementById("editIglLogo").value.trim();
+    const distrito = document.getElementById("editIglDistrito").value;
+
+    if(nombre.length < 3){
+        return mostrarAlerta("⚠️", "El nombre debe tener mínimo 3 caracteres.");
+    }
+
+    if(logo && !/^https:\/\//i.test(logo)){
+        return mostrarAlerta("⚠️", "El enlace del logo debe empezar por https://");
+    }
+
+    showBusy("Guardando cambios...", "Actualizando la iglesia");
+
+    try{
+
+        const { data, error } = await supabase.rpc("editar_iglesia_admin", {
+            p_iglesia: id,
+            p_nombre: nombre,
+            p_descripcion: descripcion || null,
+            p_color: color,
+            p_logo: logo || null,
+            p_distrito: distrito === "" ? null : Number(distrito)
+        });
+
+        hideBusy();
+
+        if(error){
+
+            console.error(error);
+
+            return mostrarAlerta(
+                "❌",
+                esFuncionInexistente(error)
+                    ? "Falta ejecutar el SQL editar_iglesia_admin en Supabase."
+                    : error.message
+            );
+
+        }
+
+        const mensajes = {
+            SIN_PERMISO: "Solo un Super Administrador puede editar iglesias.",
+            NOMBRE_CORTO: "El nombre debe tener mínimo 3 caracteres.",
+            NOMBRE_DUPLICADO: "Ya existe otra iglesia con ese nombre.",
+            NO_EXISTE: "La iglesia ya no existe."
+        };
+
+        if(data !== "OK"){
+            return mostrarAlerta("⚠️", mensajes[data] || String(data));
+        }
+
+        cerrarEditarIglesia();
+
+        // Si es la iglesia del propio superadmin, actualizar el título al instante
+        if(App.iglesia && String(App.iglesia.id) === String(id)){
+            App.iglesia.nombre = nombre;
+            aplicarTituloApp();
+        }
+
+        if(App.iglesiaVisualizada && String(App.iglesiaVisualizada.id) === String(id)){
+            App.iglesiaVisualizada.nombre = nombre;
+        }
+
+        try{ pintarIglesiasAdmin(await cargarDashboardIglesias()); }catch(e){ console.warn(e); }
+
+        try{ cargarIglesiasSupabase(); }catch(e){}
+
+        mostrarAlerta("✅", "Iglesia actualizada correctamente.");
+
+    }
+    catch(err){
+
+        hideBusy();
+
+        console.error(err);
+
+        mostrarAlerta("❌", "No fue posible guardar los cambios.");
+
+    }
+
 }
 
 async function crearIglesiaNueva(){
