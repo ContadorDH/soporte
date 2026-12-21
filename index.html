@@ -4152,7 +4152,22 @@ style="
 
             <div id="instProyLista"></div>
 
-            <div style="margin-top:12px;display:flex;justify-content:flex-end;">
+            <div style="margin-top:12px;display:flex;justify-content:flex-end;gap:10px;">
+                <button onclick="abrirOcultosProy()" style="margin-right:auto;">🙈 Ver ocultos</button>
+                <button onclick="cerrarListaInstalacionesProy()">Cerrar</button>
+            </div>
+
+        </div>
+
+        <!-- VISTA 3: equipos ocultos -->
+        <div id="instProyVistaOcultos" class="oculto">
+
+            <h2>🙈 Equipos ocultos</h2>
+
+            <div id="instProyListaOcultos"></div>
+
+            <div style="margin-top:12px;display:flex;gap:10px;justify-content:flex-end;">
+                <button onclick="volverListaInstalacionesProy()">← Volver</button>
                 <button onclick="cerrarListaInstalacionesProy()">Cerrar</button>
             </div>
 
@@ -4166,7 +4181,7 @@ style="
             <div id="instProyDetalle"></div>
 
             <div style="margin-top:14px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">
-                <button onclick="ocultarInstalacionProy()" style="background:#fee2e2;color:#b91c1c;margin-right:auto;">🗑 Quitar de la lista</button>
+                <button onclick="ocultarInstalacionProy()" style="background:#fee2e2;color:#b91c1c;margin-right:auto;">🙈 Ocultar</button>
                 <button onclick="volverListaInstalacionesProy()">← Volver</button>
                 <button onclick="cerrarListaInstalacionesProy()">Cerrar</button>
             </div>
@@ -4892,15 +4907,15 @@ function ocultarInstalacionProy(){
     if(!f) return;
 
     if(!f.pc_hash){
-        return mostrarAlerta("⚠️", "Este registro no tiene ID de equipo y no se puede quitar.");
+        return mostrarAlerta("⚠️", "Este registro no tiene ID de equipo y no se puede ocultar.");
     }
 
     mostrarPopupConfirm(
-        "Quitar de la lista",
-        `¿Quitar «${f.nombre_iglesia || "Sin nombre"}» de tu lista?\n\nNo volverá a aparecer aunque esa PC se actualice. Kabod seguirá funcionando en ella.`,
+        "Ocultar equipo",
+        `¿Ocultar «${f.nombre_iglesia || "Sin nombre"}»?\n\nVolverá a la lista si esa PC cambia de versión, o cuando la restaures. Kabod seguirá funcionando en ella.`,
         async () => {
 
-            showBusy("Quitando...", "Lista de instalaciones");
+            showBusy("Ocultando...", "Lista de instalaciones");
 
             try{
 
@@ -4911,7 +4926,7 @@ function ocultarInstalacionProy(){
                 if(error) throw error;
 
                 if(data !== true){
-                    throw new Error("Solo un Super Administrador puede quitar equipos.");
+                    throw new Error("Solo un Super Administrador puede ocultar equipos.");
                 }
 
                 instalacionesProy = instalacionesProy.filter(x => x.pc_hash !== f.pc_hash);
@@ -4931,7 +4946,7 @@ function ocultarInstalacionProy(){
                     "❌",
                     esFuncionInexistente(err)
                         ? "Falta ejecutar el SQL ocultar_instalaciones en Supabase."
-                        : err.message || "No fue posible quitar el equipo."
+                        : err.message || "No fue posible ocultar el equipo."
                 );
 
             }
@@ -4946,8 +4961,107 @@ function ocultarInstalacionProy(){
 
 }
 
+let instalacionesOcultas = [];
+
+// Equipos ocultos: solo se consultan cuando se abre esta vista
+async function abrirOcultosProy(){
+
+    document.getElementById("instProyVistaLista").classList.add("oculto");
+    document.getElementById("instProyVistaOcultos").classList.remove("oculto");
+
+    const lista = document.getElementById("instProyListaOcultos");
+    lista.innerHTML = '<div class="instProyVacio">Cargando…</div>';
+
+    try{
+
+        const { data, error } = await supabase.rpc("listar_instalaciones_ocultas");
+
+        if(error) throw error;
+
+        instalacionesOcultas = Array.isArray(data) ? data : [];
+
+        pintarOcultosProy();
+
+    }catch(err){
+
+        console.error(err);
+
+        lista.innerHTML = '<div class="instProyVacio">No se pudo cargar. Verifica que ejecutaste el SQL en Supabase.</div>';
+
+    }
+
+}
+
+function pintarOcultosProy(){
+
+    const lista = document.getElementById("instProyListaOcultos");
+
+    if(!instalacionesOcultas.length){
+        lista.innerHTML = '<div class="instProyVacio">No hay equipos ocultos.</div>';
+        return;
+    }
+
+    lista.innerHTML = instalacionesOcultas.map((f, i) => `
+        <div class="instProyItem" style="cursor:default;">
+            <div>
+                <div class="instProyNombre">🏛 ${escapeHTML(f.nombre_iglesia || "Sin nombre")}</div>
+                <small>v${escapeHTML(String(f.version_actual || "—"))} · ID ${escapeHTML(String(f.pc_hash).slice(0, 8))}</small>
+            </div>
+            <button onclick="restaurarInstalacionProy(${i})">↩ Restaurar</button>
+        </div>`).join("");
+
+}
+
+async function restaurarInstalacionProy(i){
+
+    const f = instalacionesOcultas[i];
+
+    if(!f) return;
+
+    showBusy("Restaurando...", "Lista de instalaciones");
+
+    try{
+
+        const { data, error } = await supabase.rpc("restaurar_instalacion", {
+            p_pc_hash: String(f.pc_hash)
+        });
+
+        if(error) throw error;
+
+        if(data !== true){
+            throw new Error("Solo un Super Administrador puede restaurar equipos.");
+        }
+
+        instalacionesOcultas = instalacionesOcultas.filter(x => x.pc_hash !== f.pc_hash);
+
+        instalacionesProy = instalacionesProy
+            .filter(x => x.pc_hash !== f.pc_hash)
+            .concat(f)
+            .sort((a, b) => new Date(b.creado_en) - new Date(a.creado_en));
+
+        const num = document.querySelector("#contadorInstalacionesProy strong");
+        if(num) num.textContent = String(instalacionesProy.length);
+
+        pintarOcultosProy();
+        pintarListaInstalacionesProy(true);
+
+    }catch(err){
+
+        console.error(err);
+
+        mostrarAlerta("❌", err.message || "No fue posible restaurar el equipo.");
+
+    }finally{
+
+        hideBusy();
+
+    }
+
+}
+
 function volverListaInstalacionesProy(){
 
+    document.getElementById("instProyVistaOcultos").classList.add("oculto");
     document.getElementById("instProyVistaDetalle").classList.add("oculto");
     document.getElementById("instProyVistaLista").classList.remove("oculto");
 
