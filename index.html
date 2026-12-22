@@ -3048,7 +3048,10 @@ ADMINISTRAR USUARIOS
 
     <div id="popupNombre"></div>
 
-    <div style="margin-top:18px;text-align:center;">
+    <div style="margin-top:18px;text-align:center;display:flex;flex-direction:column;gap:10px;">
+        <button onclick="abrirCambiarPassword()">
+            🔒 Cambiar contraseña
+        </button>
         <button onclick="cerrarPopupUsuario()">
             Cerrar
         </button>
@@ -3373,6 +3376,40 @@ Cancelar
 </div>
 
 
+<div id="modalCambiarPassword" class="modalOverlay oculto">
+    <div class="modalCard" style="max-width:430px;">
+        <h2>🔒 Cambiar contraseña</h2>
+        <div class="passwordField" style="margin-top:12px;">
+          <input id="passActual" type="password" placeholder="Contraseña actual" autocomplete="current-password">
+          <button type="button" class="togglePassword" aria-label="Mostrar contraseña"
+            onclick="togglePasswordVisibility('passActual', this)"><i class="fa-solid fa-eye"></i></button>
+        </div>
+        <div class="passwordField" style="margin-top:12px;">
+          <input id="passNueva1" type="password" placeholder="Nueva contraseña" autocomplete="new-password">
+          <button type="button" class="togglePassword" aria-label="Mostrar contraseña"
+            onclick="togglePasswordVisibility('passNueva1', this)"><i class="fa-solid fa-eye"></i></button>
+        </div>
+        <div class="passwordField" style="margin-top:12px;">
+          <input id="passNueva2" type="password" placeholder="Repite la nueva contraseña" autocomplete="new-password">
+          <button type="button" class="togglePassword" aria-label="Mostrar contraseña"
+            onclick="togglePasswordVisibility('passNueva2', this)"><i class="fa-solid fa-eye"></i></button>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:22px;">
+            <button class="btnSecundario" style="flex:1;" onclick="cerrarCambiarPassword()">Cancelar</button>
+            <button class="btnPrincipal" style="flex:1;" onclick="cambiarPassword()">Guardar</button>
+        </div>
+    </div>
+</div>
+
+<div id="modalPapelera" class="modalOverlay oculto">
+    <div class="modalCard">
+        <h2>🗑️ Papelera</h2>
+        <p>Se guarda solo en este teléfono durante 30 días.</p>
+        <div id="listaPapelera"></div>
+        <button class="btnSecundario" style="width:100%;margin-top:14px;" onclick="cerrarPapelera()">Cerrar</button>
+    </div>
+</div>
+
 <div id="modalNuevaPassword"
      class="modalOverlay oculto">
 
@@ -3509,6 +3546,7 @@ Cancelar
 <nav id="menu" aria-hidden="true">
   <button class="item" onclick="abrirVerPantalla()">👁️ Ver asistencia</button>
   <button class="item" onclick="abrirConfiguracionCultos()"><span aria-hidden="true">📅</span> Configurar cultos</button>
+  <button class="item" onclick="abrirPapelera()">🗑️ Papelera</button>
   <button class="item" id="btnMultiMenu" onclick="abrirMultiContador()">👥 Multi-contador</button>
   <button class="item" onclick="descargarMesXLSX()">⬇️ Descargar (Excel)</button>
 <button class="item" onclick="refrescarPagina()">🔄 Refrescar</button>
@@ -9840,6 +9878,213 @@ async function guardarEdicionAsistencia(){
 
 }
 
+/* === CAMBIAR CONTRASEÑA DESDE LA APP === */
+function abrirCambiarPassword(){
+    cerrarPopupUsuario();
+    ["passActual","passNueva1","passNueva2"].forEach(id => {
+        const campo = document.getElementById(id);
+        campo.value = "";
+        campo.type = "password";
+    });
+    document.getElementById("modalCambiarPassword").classList.remove("oculto");
+}
+
+function cerrarCambiarPassword(){
+    document.getElementById("modalCambiarPassword").classList.add("oculto");
+}
+
+async function cambiarPassword(){
+    const valor = id => document.getElementById(id).value;
+    const actual = valor("passActual");
+    const nueva = valor("passNueva1");
+    const correo = App.usuario?.email || App.perfil?.correo;
+
+    if(!actual || !nueva) return mostrarAlerta("⚠️", "Completa todos los campos.");
+    if(nueva.length < 6) return mostrarAlerta("⚠️", "La contraseña debe tener al menos 6 caracteres.");
+    if(nueva !== valor("passNueva2")) return mostrarAlerta("⚠️", "Las contraseñas nuevas no coinciden.");
+    if(nueva === actual) return mostrarAlerta("⚠️", "La nueva contraseña debe ser diferente a la actual.");
+    if(navigator.onLine === false) return mostrarAlerta("📡 Sin conexión", "Conéctate a internet para cambiar la contraseña.");
+
+    showBusy("Actualizando contraseña...", "Espera un momento");
+
+    try{
+        // Cliente aparte: comprueba la contraseña actual sin tocar la sesión abierta
+        const verificador = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+            auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "kabod-verificar" }
+        });
+        const prueba = await verificador.auth.signInWithPassword({ email: correo, password: actual });
+
+        if(prueba.error){
+            return mostrarAlerta("❌", /invalid login/i.test(prueba.error.message)
+                ? "La contraseña actual no es correcta."
+                : prueba.error.message);
+        }
+
+        await verificador.auth.signOut({ scope: "local" }).catch(() => {});
+
+        const { error } = await supabase.auth.updateUser({ password: nueva, current_password: actual });
+
+        if(error){
+            return mostrarAlerta("❌", error.code === "reauthentication_needed"
+                ? "Por seguridad, cierra sesión, vuelve a entrar e inténtalo de nuevo."
+                : error.message);
+        }
+
+        cerrarCambiarPassword();
+        mostrarAlerta("✅", "Contraseña actualizada correctamente.");
+
+    }catch(e){
+        console.error(e);
+        mostrarAlerta("❌", "No fue posible cambiar la contraseña.");
+    }finally{
+        hideBusy();
+    }
+}
+
+/* === PAPELERA LOCAL DE ASISTENCIAS === */
+const PAPELERA_KEY = "kabod_papelera_asistencias";
+const PAPELERA_DIAS = 30;
+let restaurando = false;
+
+function leerPapelera(){
+    let lista = [];
+    try{ lista = JSON.parse(localStorage.getItem(PAPELERA_KEY) || "[]"); }catch(e){}
+    const limite = Date.now() - PAPELERA_DIAS * 86400000;
+    return lista.filter(x => x.eliminadoEn > limite);
+}
+
+function guardarPapelera(lista){
+    try{
+        localStorage.setItem(PAPELERA_KEY, JSON.stringify(lista));
+        return true;
+    }catch(e){
+        return false;
+    }
+}
+
+function quitarDePapelera(id){
+    guardarPapelera(leerPapelera().filter(x => String(x.id) !== String(id)));
+}
+
+// Copia con los datos que ya están en pantalla (no descarga nada)
+function copiarAPapelera(id){
+    const r = vistaAsistencia?.filas?.find(f => String(f.id) === String(id));
+    if(!r) return false;
+    const lista = leerPapelera().filter(x => String(x.id) !== String(id));
+    lista.unshift({
+        id: r.id,
+        userId: App.perfil?.id,
+        iglesiaId: r.iglesia_id ?? App.perfil?.iglesia_id ?? null,
+        eliminadoEn: Date.now(),
+        fecha: r.fecha,
+        culto: r.culto || null,
+        nota: r.nota || null,
+        visitantes: Number(r.visitantes) || 0,
+        hermanos: Number(r.hermanos) || 0,
+        hermanas: Number(r.hermanas) || 0,
+        amigos: Number(r.amigos) || 0,
+        adolescentes: Number(r.adolescentes) || 0,
+        ninos: Number(r.ninos) || 0,
+        total: Number(r.total) || 0
+    });
+    return guardarPapelera(lista);
+}
+
+function papeleraDelUsuario(){
+    return leerPapelera().filter(x => x.userId === App.perfil?.id);
+}
+
+function abrirPapelera(){
+    if(document.getElementById("menu")?.classList.contains("active")) toggleMenu();
+    pintarPapelera();
+    document.getElementById("modalPapelera").classList.remove("oculto");
+}
+
+function cerrarPapelera(){
+    document.getElementById("modalPapelera").classList.add("oculto");
+}
+
+function pintarPapelera(){
+    const lista = papeleraDelUsuario();
+    const caja = document.getElementById("listaPapelera");
+
+    caja.innerHTML = lista.length ? lista.map((x, i) => `
+        <div class="row" style="margin-bottom:10px;">
+            <strong>📅 ${escapeHTML(new Date(x.fecha).toLocaleString("es-CO"))}</strong><br>
+            ${x.culto ? `<small>⛪ ${escapeHTML(x.culto)}</small><br>` : ""}
+            <small>🔢 Total: <strong>${Number(x.total)}</strong></small>
+            <div style="display:flex;gap:8px;margin-top:8px;">
+                <button type="button" class="btnPrincipal" style="flex:1;" data-restaurar="${i}">♻️ Restaurar</button>
+                <button type="button" class="btnSecundario" style="flex:1;" data-borrar="${i}">Borrar</button>
+            </div>
+        </div>`).join("") : "<p>La papelera está vacía.</p>";
+
+    caja.querySelectorAll("[data-restaurar]").forEach(b =>
+        b.onclick = () => restaurarAsistencia(lista[Number(b.dataset.restaurar)]));
+
+    caja.querySelectorAll("[data-borrar]").forEach(b =>
+        b.onclick = () => mostrarPopupConfirm("Borrar definitivamente", "Ya no podrás recuperar este registro.", () => {
+            quitarDePapelera(lista[Number(b.dataset.borrar)].id);
+            pintarPapelera();
+        }));
+}
+
+function restaurarAsistencia(item){
+    if(navigator.onLine === false){
+        return mostrarAlerta("📡 Sin conexión", "Conéctate a internet para restaurar.");
+    }
+    if(item.iglesiaId != null && item.iglesiaId !== App.perfil?.iglesia_id){
+        return mostrarAlerta("⚠️", "Este registro es de otra iglesia. Vuelve a esa iglesia para restaurarlo.");
+    }
+
+    mostrarPopupConfirm("Restaurar", "¿Volver a subir este registro?", async () => {
+        if(restaurando) return;
+        restaurando = true;
+        showBusy("Restaurando...", "Espera un momento");
+
+        try{
+            // Solo la función v2 conserva la fecha original
+            const { data, error } = await supabase.rpc("registrar_asistencia_v2", {
+                p_hermanos: item.hermanos,
+                p_hermanas: item.hermanas,
+                p_amigos: item.amigos,
+                p_adolescentes: item.adolescentes,
+                p_ninos: item.ninos,
+                p_culto: item.culto,
+                p_nota: item.nota,
+                p_visitantes: item.visitantes,
+                p_forzar: true,
+                p_fecha: item.fecha
+            });
+
+            if(error) throw error;
+
+            const codigo = String(data || "");
+
+            if(codigo !== "OK"){
+                return mostrarAlerta("⚠️ No se restauró", codigo.startsWith("DUPLICADO")
+                    ? "Ya hay una asistencia de ese culto en esa fecha. La copia sigue en la papelera."
+                    : `El servidor respondió: ${codigo}. La copia sigue en la papelera.`);
+            }
+
+            quitarDePapelera(item.id);
+            pintarPapelera();
+            mostrarAlerta("✅ Restaurado", "La asistencia se volvió a subir.");
+
+            if(document.getElementById("verPantalla")?.classList.contains("active")){
+                verAsistencia(document.getElementById("selectMes")?.value || mesActual);
+            }
+
+        }catch(e){
+            console.error(e);
+            mostrarAlerta("❌", e.message || "No fue posible restaurar. La copia sigue en la papelera.");
+        }finally{
+            restaurando = false;
+            hideBusy();
+        }
+    });
+}
+
 /* === ELIMINAR ASISTENCIA (SUPABASE) === */
 async function eliminarAsistencia(id){
  
@@ -9848,7 +10093,7 @@ async function eliminarAsistencia(id){
 
         "Confirmar eliminación",
 
-        "¿Deseas eliminar este registro?",
+        "¿Deseas eliminar este registro? Podrás recuperarlo en la Papelera durante 30 días.",
 
         async()=>{
 
@@ -9856,6 +10101,11 @@ async function eliminarAsistencia(id){
                 "Eliminando...",
                 "Espera un momento"
             );
+
+            if(!copiarAPapelera(id)){
+                hideBusy();
+                return mostrarAlerta("⚠️", "No se pudo guardar la copia en la papelera, así que no se eliminó nada.");
+            }
 
             try{
 
@@ -9869,6 +10119,8 @@ async function eliminarAsistencia(id){
                 hideBusy();
 
                 if(error){
+
+                    quitarDePapelera(id);
 
                     console.error(error);
 
@@ -9892,6 +10144,8 @@ async function eliminarAsistencia(id){
                     await verAsistencia(mes);
 
                 }else{
+
+                    quitarDePapelera(id);
 
                     mostrarAlerta(
                         "⚠️",
@@ -14259,6 +14513,8 @@ if(esRecuperacion){
         { n: flex("popupConfirm"), cerrar: () => el("popupConfirmNo").click() },
         { n: flex("popupAlert"), cerrar: () => el("popupAlertOk").click() },
         { n: flex("popupUsuario"), cerrar: () => cerrarPopupUsuario() },
+        { n: sinOculto("modalCambiarPassword"), cerrar: () => cerrarCambiarPassword() },
+        { n: sinOculto("modalPapelera"), cerrar: () => cerrarPapelera() },
         { n: () => el("detalleEncabezado").open, cerrar: () => el("detalleEncabezado").close() },
         // Verificación obligatoria: atrás no la puede saltar
         { n: sinOculto("modalVerificarCodigoRegistro"), cerrar: () => {} },
