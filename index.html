@@ -2676,6 +2676,7 @@ ADMINISTRAR USUARIOS
   cursor:pointer;
   white-space:nowrap;
 }
+.card .value{ cursor:pointer; min-width:64px; border-bottom:2px dashed var(--muted); }
 .card.multiOculta{ display:none !important; }
 .card.multiBloqueada{ opacity:.8; }
 .card.multiBloqueada .counterBtn{ filter:grayscale(.7); cursor:not-allowed; }
@@ -4050,6 +4051,19 @@ style="
     </div>
 </div>
 
+
+<!-- DIGITAR CANTIDAD -->
+<div id="modalNumero" class="modalOverlay oculto" role="dialog" aria-modal="true" aria-labelledby="tituloNumero">
+    <form class="modalCard" style="max-width:340px;" onsubmit="guardarNumero(event)">
+        <h2 id="tituloNumero"></h2>
+        <p id="ayudaNumero"></p>
+        <input id="inputNumero" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" style="font-size:28px;text-align:center;">
+        <div style="display:flex;gap:10px;">
+            <button type="button" style="flex:1;background:#888;color:#fff;" onclick="cerrarNumero()">Cancelar</button>
+            <button type="submit" style="flex:1;background:var(--primary);color:#fff;">Guardar</button>
+        </div>
+    </form>
+</div>
 
 <!-- MULTI-CONTADOR -->
 <div id="modalMulti" class="modalOverlay oculto">
@@ -7689,60 +7703,6 @@ async function cargarPerfil(){
 
 
 
-async function probarConexionSupabase(){
-
-    console.log("=== PROBANDO SUPABASE ===");
-
-    try{
-
-        const { data, error, timeout } = await conLimiteDeTiempo(
-            supabase
-                .from("iglesias")
-                .select("id,nombre,codigo")
-                .limit(5)
-                .then(r => ({ ...r, timeout: false })),
-            6000,
-            { data: null, error: null, timeout: true },
-            "probar conexión"
-        );
-
-        if(timeout){
-
-            // Solo es una prueba de conexión en segundo plano: si no
-            // responde a tiempo, no se interrumpe ni se molesta al
-            // usuario con una alerta, simplemente se sigue adelante.
-            console.warn("No se pudo confirmar la conexión a tiempo.");
-
-            return;
-
-        }
-
-        if(error){
-
-            console.error("ERROR SUPABASE:");
-
-            console.error(error);
-
-            mostrarAlerta("⚠️", error.message);
-
-            return;
-
-        }
-
-        console.log("Conectado correctamente");
-
-        console.table(data);
-
-    }catch(err){
-
-        console.error(err);
-
-    }
-
-}
-
-
-
 async function cargarIglesiasSupabase(){
 
     console.log("=== CARGANDO IGLESIAS ===");
@@ -8927,6 +8887,51 @@ function closeMenuIfOpen(evt){
   const menu=document.getElementById('menu'); 
   if(menu.classList.contains('active')) toggleMenu(); 
 }
+
+/* === DIGITAR CANTIDAD (tocando el número) === */
+let tipoNumero = null;
+
+// Lo que este teléfono puede modificar de la categoría
+function valorPropio(tipo){
+    return Multi.rol === "anfitrion" ? multiPropioHost(tipo) : (datos[tipo] || 0);
+}
+
+function abrirNumero(tipo){
+    if(!multiPermiteCambiar(tipo)) return;
+    tipoNumero = tipo;
+    document.getElementById("tituloNumero").textContent = multiNombreCategoria(tipo);
+    document.getElementById("ayudaNumero").textContent =
+        Multi.rol === "anfitrion" ? "Escribe la cantidad que contaste tú." : "Escribe la cantidad.";
+    const input = document.getElementById("inputNumero");
+    input.value = valorPropio(tipo) || "";
+    document.getElementById("modalNumero").classList.remove("oculto");
+    input.focus();
+    input.select();
+}
+
+function cerrarNumero(){
+    document.getElementById("modalNumero").classList.add("oculto");
+    tipoNumero = null;
+}
+
+function guardarNumero(evento){
+    evento.preventDefault();
+    const tipo = tipoNumero;
+    const texto = document.getElementById("inputNumero").value.trim();
+    if(!tipo) return;
+    if(texto && !/^\d+$/.test(texto)){
+        return mostrarAlerta("⚠️", "Escribe solo números.");
+    }
+    cerrarNumero();
+    if(!texto) return;   // vacío: no cambia nada
+    const delta = Number(texto) - valorPropio(tipo);
+    if(delta) changeCount(tipo, delta);
+}
+
+document.getElementById("principal").addEventListener("click", e => {
+    const numero = e.target.closest(".card .value");
+    if(numero) abrirNumero(numero.id);
+});
 
 /* === CONTADORES === */
 function changeCount(tipo, delta, sinDeshacer = false){ 
@@ -14082,9 +14087,6 @@ if(esRecuperacion){
 
 }
 
-// 2. Probar conexión
-await probarConexionSupabase();
-
 // 3. Si es un link de recuperación, NUNCA se entra como si el
 // usuario hubiera iniciado sesión: se deja la pantalla de login
 // visible detrás y solo se muestra el modal de nueva contraseña.
@@ -14264,6 +14266,7 @@ if(esRecuperacion){
         { n: sinOculto("modalNuevaPassword"), cerrar: () => cerrarNuevaPassword() },
         { n: sinOculto("modalRecuperarPassword"), cerrar: () => cerrarModalRecuperarPassword() },
         { n: sinOculto("registroScreen"), cerrar: () => cerrarRegistro() },
+        { n: sinOculto("modalNumero"), cerrar: () => cerrarNumero() },
         { n: sinOculto("modalSubir"), cerrar: () => cerrarModalSubir() },
         { n: sinOculto("modalCultos"), cerrar: () => cerrarConfiguracionCultos() },
         { n: () => !sinOculto("modalMulti")() ? 0 : (Multi.pasoModal === "unirse" ? 2 : 1),
