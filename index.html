@@ -3011,6 +3011,52 @@ ADMINISTRAR USUARIOS
       padding: var(--pwa-top) var(--pwa-right) var(--pwa-bottom) var(--pwa-left);
     }
   }
+
+/* === DISEÑOS (solo apariencia; "Clásico" no aplica nada) === */
+html[data-diseno] body,html[data-diseno] button,html[data-diseno] input,html[data-diseno] select,html[data-diseno] textarea{font-family:var(--d-font,system-ui,sans-serif)!important}
+html[data-diseno] .card,html[data-diseno] .totalCard,html[data-diseno] .row,html[data-diseno] .tarjetaIglesia,html[data-diseno] .cardResumen,html[data-diseno] .notifCard,html[data-diseno] .instProyItem{border-radius:var(--d-r)!important;border:var(--d-borde)!important;box-shadow:var(--d-sombra)!important;background:var(--d-fondo,var(--card))!important}
+html[data-diseno] .modalCard,html[data-diseno] #popupConfirm>div,html[data-diseno] #popupAlert>div,html[data-diseno] #popupUsuario>div{border-radius:var(--d-r)!important;border:var(--d-borde)!important;box-shadow:0 18px 50px rgba(0,0,0,.28)!important}
+html[data-diseno] #btn-subir,html[data-diseno] .btnPrincipal,html[data-diseno] .btnSecundario,html[data-diseno] #popupConfirm button,html[data-diseno] #popupAlert button,html[data-diseno] #popupUsuario button,html[data-diseno] .verTabs button,html[data-diseno] #themeSelect,html[data-diseno] #btnDiseno,html[data-diseno] #menu .item{border-radius:var(--d-br)!important}
+html[data-diseno] .counterBtn:not(.ghost){border-radius:var(--d-cr)!important;box-shadow:var(--d-bsombra,none)!important}
+html[data-diseno] .value,html[data-diseno] #total{font-family:var(--d-num,var(--d-font))!important;font-variant-numeric:tabular-nums}
+html[data-diseno="cristal"]{--d-r:22px;--d-br:14px;--d-cr:50%;--d-borde:1px solid color-mix(in srgb,var(--primary) 25%,transparent);--d-sombra:0 8px 24px color-mix(in srgb,var(--primary) 14%,transparent);--d-fondo:color-mix(in srgb,var(--card) 65%,transparent);--d-bsombra:0 6px 16px rgba(0,0,0,.2),inset 0 2px 3px rgba(255,255,255,.45)}
+html[data-diseno="cristal"] body{background:radial-gradient(circle at 0 0,color-mix(in srgb,var(--primary) 28%,transparent),transparent 55%),radial-gradient(circle at 100% 100%,color-mix(in srgb,var(--primary-dark) 22%,transparent),transparent 55%),var(--bg)!important}
+html[data-diseno="cristal"] #principal{background:transparent!important}
+html[data-diseno="cristal"] .card,html[data-diseno="cristal"] .totalCard,html[data-diseno="cristal"] .row,html[data-diseno="cristal"] .tarjetaIglesia,html[data-diseno="cristal"] .cardResumen,html[data-diseno="cristal"] .notifCard,html[data-diseno="cristal"] .instProyItem{backdrop-filter:blur(12px)}
+html[data-diseno="cristal"] header{background:linear-gradient(135deg,var(--primary-dark),var(--primary))!important;border-radius:0 0 22px 22px}
+html[data-diseno="minimal"]{--d-r:4px;--d-br:6px;--d-cr:50%;--d-borde:1px solid color-mix(in srgb,var(--muted) 30%,transparent);--d-sombra:none;--d-font:'Helvetica Neue',Arial,sans-serif}
+html[data-diseno="minimal"] .value,html[data-diseno="minimal"] #total{font-weight:300!important}
+html[data-diseno="minimal"] .label,html[data-diseno="minimal"] #totalLabel{font-weight:400!important;color:var(--muted)!important}
+html[data-diseno="minimal"] .counterBtn.minus{background:transparent!important;color:var(--text)!important;border:1.5px solid var(--muted)!important}
+html[data-diseno="minimal"] .counterBtn.plus,html[data-diseno="minimal"] #btn-subir{background:var(--primary)!important}
+html[data-diseno="minimal"] #menu .item{filter:grayscale(1)}
+html[data-diseno="relieve"]{--d-r:24px;--d-br:16px;--d-cr:20px;--d-borde:0 solid transparent;--d-font:'Trebuchet MS',system-ui,sans-serif;--d-sombra:5px 5px 12px rgba(0,0,0,.14),-4px -4px 10px rgba(255,255,255,.12),inset 0 1px 0 rgba(255,255,255,.25);--d-bsombra:4px 4px 10px rgba(0,0,0,.25),inset 2px 2px 4px rgba(255,255,255,.35),inset -2px -3px 5px rgba(0,0,0,.2)}
+html[data-diseno="relieve"] #menu .item,html[data-diseno="relieve"] #userCircle{box-shadow:var(--d-sombra)!important}
+html[data-diseno="relieve"] #btn-subir{box-shadow:var(--d-bsombra)!important}
+html[data-diseno="elegante"]{--d-r:6px;--d-br:3px;--d-cr:50%;--d-borde:3px double var(--primary);--d-sombra:0 2px 10px var(--shadow);--d-font:Georgia,'Times New Roman',serif}
+html[data-diseno="elegante"] .value,html[data-diseno="elegante"] #total{font-weight:400!important;color:var(--primary)!important}
+html[data-diseno="elegante"] .label,html[data-diseno="elegante"] #totalLabel{font-style:italic;letter-spacing:.04em}
+html[data-diseno="elegante"] header,html[data-diseno="elegante"] #verHeader,html[data-diseno="elegante"] #superAdminHeader,html[data-diseno="elegante"] #usuariosAdminHeader,html[data-diseno="elegante"] #notifAdminHeader,html[data-diseno="elegante"] #editarUsuarioHeader{border-bottom:4px double rgba(255,255,255,.6)!important}
+html[data-diseno="elegante"] .counterBtn:not(.ghost){outline:1px solid var(--primary);outline-offset:3px}
+html[data-diseno="elegante"] #menu .item{border-bottom:1px solid color-mix(in srgb,var(--primary) 30%,transparent)!important}
+html[data-diseno="bloques"]{--d-r:12px;--d-br:10px;--d-cr:14px;--d-borde:2.5px solid var(--text);--d-sombra:4px 4px 0 var(--text);--d-bsombra:3px 3px 0 var(--text);--d-font:'Arial Black',system-ui,sans-serif;--d-num:Impact,'Arial Black',sans-serif}
+html[data-diseno="bloques"] .counterBtn:not(.ghost),html[data-diseno="bloques"] #btn-subir{border:2.5px solid var(--text)!important}
+html[data-diseno="bloques"] #btn-subir{box-shadow:var(--d-sombra)!important}
+html[data-diseno="bloques"] header,html[data-diseno="bloques"] #verHeader,html[data-diseno="bloques"] #superAdminHeader,html[data-diseno="bloques"] #usuariosAdminHeader,html[data-diseno="bloques"] #notifAdminHeader,html[data-diseno="bloques"] #editarUsuarioHeader{border-bottom:4px solid var(--text)!important}
+html[data-diseno="bloques"] #menu .item,html[data-diseno="bloques"] #userCircle{border:2px solid var(--text)!important}
+html[data-diseno="capsula"]{--d-r:40px;--d-br:999px;--d-cr:50%;--d-borde:0 solid transparent;--d-sombra:0 4px 14px color-mix(in srgb,var(--primary) 20%,transparent);--d-font:ui-rounded,'Segoe UI',system-ui,sans-serif;--d-fondo:color-mix(in srgb,var(--primary) 11%,var(--card));--d-bsombra:0 5px 12px rgba(0,0,0,.22)}
+html[data-diseno="capsula"] .modalCard{border-radius:28px!important}
+html[data-diseno="capsula"] .row,html[data-diseno="capsula"] .tarjetaIglesia,html[data-diseno="capsula"] .notifCard{border-radius:22px!important}
+html[data-diseno="capsula"] header{background:linear-gradient(135deg,var(--primary-dark),var(--primary))!important;border-radius:0 0 32px 32px}
+html[data-diseno="capsula"] #btn-subir{background:linear-gradient(135deg,var(--primary-dark),var(--primary))!important}
+html[data-diseno="tablero"]{--d-r:10px;--d-br:8px;--d-cr:8px;--d-borde:1px solid color-mix(in srgb,var(--primary) 35%,transparent);--d-sombra:inset 5px 0 0 var(--primary);--d-num:'Courier New',ui-monospace,monospace}
+html[data-diseno="tablero"] .value,html[data-diseno="tablero"] #total{font-weight:700!important;color:var(--primary)!important;text-shadow:0 0 10px color-mix(in srgb,var(--primary) 40%,transparent)}
+html[data-diseno="tablero"] #menu .item{box-shadow:inset 4px 0 0 var(--primary)!important}
+html[data-diseno="tablero"] #userCircle{border-radius:8px!important}
+#btnDiseno{width:90%;margin:6px auto;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--card);color:var(--text);cursor:pointer;flex-shrink:0}
+.opcionDiseno{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:12px;border:1px solid var(--muted);border-radius:12px;background:var(--card);color:var(--text);cursor:pointer;text-align:left}
+.opcionDiseno[aria-pressed="true"]{border:2px solid var(--primary)}
+.opcionDiseno i{flex:none;width:44px;height:34px;background:var(--card)}
 </style>
 
 
@@ -3410,6 +3456,15 @@ Cancelar
     </div>
 </div>
 
+<div id="modalDisenos" class="modalOverlay oculto">
+    <div class="modalCard">
+        <h2>🎨 Diseño</h2>
+        <p>Usa los colores del tema que tengas puesto.</p>
+        <div id="listaDisenos"></div>
+        <button class="btnSecundario" style="width:100%;margin-top:14px;" onclick="cerrarDisenos()">Cerrar</button>
+    </div>
+</div>
+
 <div id="modalNuevaPassword"
      class="modalOverlay oculto">
 
@@ -3575,6 +3630,7 @@ Cancelar
     <option value="naranja">Tema Naranja</option>
     <option value="gris">Tema Gris</option>
   </select>
+  <button id="btnDiseno" type="button" onclick="abrirDisenos()">🎨 Diseño</button>
   <button class="item" onclick="toggleMenu()">Cerrar</button>
   <button class="item" type="button" disabled style="opacity:.75; cursor:default;">
     © 2026 <span class="kabod-w">Kabod</span>
@@ -14515,6 +14571,7 @@ if(esRecuperacion){
         { n: flex("popupUsuario"), cerrar: () => cerrarPopupUsuario() },
         { n: sinOculto("modalCambiarPassword"), cerrar: () => cerrarCambiarPassword() },
         { n: sinOculto("modalPapelera"), cerrar: () => cerrarPapelera() },
+        { n: sinOculto("modalDisenos"), cerrar: () => cerrarDisenos() },
         { n: () => el("detalleEncabezado").open, cerrar: () => el("detalleEncabezado").close() },
         // Verificación obligatoria: atrás no la puede saltar
         { n: sinOculto("modalVerificarCodigoRegistro"), cerrar: () => {} },
@@ -14584,6 +14641,56 @@ if(esRecuperacion){
 
     sincronizar();
 
+})();
+</script>
+<script>
+(function(){
+    // [clave, nombre, descripción, estilo de la miniatura]
+    const D = [
+        ["clasico","Clásico","El diseño original","border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,.3)"],
+        ["cristal","Cristal","Translúcido y luminoso","border-radius:14px;border:1px solid var(--primary);background:linear-gradient(135deg,var(--primary),transparent)"],
+        ["minimal","Minimalista","Líneas finas y limpias","border-radius:3px;border:1px solid var(--muted)"],
+        ["relieve","Relieve","Suave, con volumen","border-radius:12px;box-shadow:4px 4px 8px rgba(0,0,0,.3),inset 2px 2px 3px rgba(255,255,255,.4)"],
+        ["elegante","Elegante","Letra clásica y doble marco","border-radius:3px;border:4px double var(--primary)"],
+        ["bloques","Bloques","Atrevido, con bordes gruesos","border-radius:6px;border:2px solid var(--text);box-shadow:3px 3px 0 var(--text)"],
+        ["capsula","Cápsula","Muy redondeado y colorido","border-radius:999px;background:var(--primary)"],
+        ["tablero","Tablero","Estilo marcador digital","border-radius:6px;border:1px solid var(--primary);box-shadow:inset 6px 0 0 var(--primary)"]
+    ];
+    const KEY = "kabod_diseno";
+    let actual = "clasico";
+    try{ actual = localStorage.getItem(KEY) || actual; }catch(e){}
+    if(!D.some(d => d[0] === actual)) actual = "clasico";
+
+    function aplicar(clave){
+        actual = clave;
+        if(clave === "clasico") document.documentElement.removeAttribute("data-diseno");
+        else document.documentElement.setAttribute("data-diseno", clave);
+        document.getElementById("btnDiseno").textContent = "🎨 Diseño: " + D.find(d => d[0] === clave)[1];
+        document.querySelectorAll(".opcionDiseno").forEach(b => b.setAttribute("aria-pressed", b.dataset.d === clave));
+    }
+
+    window.abrirDisenos = function(){
+        if(document.getElementById("menu").classList.contains("active")) toggleMenu();
+        document.getElementById("modalDisenos").classList.remove("oculto");
+    };
+    window.cerrarDisenos = function(){
+        document.getElementById("modalDisenos").classList.add("oculto");
+    };
+
+    const lista = document.getElementById("listaDisenos");
+    D.forEach(([clave, nombre, texto, mini]) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "opcionDiseno";
+        b.dataset.d = clave;
+        b.innerHTML = `<i style="${mini}"></i><span><strong>${nombre}</strong><br><small>${texto}</small></span>`;
+        b.onclick = () => {
+            aplicar(clave);
+            try{ localStorage.setItem(KEY, clave); }catch(e){}
+        };
+        lista.appendChild(b);
+    });
+    aplicar(actual);
 })();
 </script>
 </body>
