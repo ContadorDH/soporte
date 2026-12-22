@@ -14237,5 +14237,95 @@ if(esRecuperacion){
 
 });
 </script>
+<script>
+/* ===========================================================
+   BOTÓN / GESTO "ATRÁS" DE ANDROID
+   Cada ventana abierta agrega un paso al historial; al ir
+   atrás se cierra la de encima. En la pantalla principal,
+   atrás sale de la app como siempre.
+=========================================================== */
+(function(){
+
+    const el = id => document.getElementById(id);
+    const sinOculto = id => () => !!el(id) && !el(id).classList.contains("oculto");
+    const activa = id => () => !!el(id) && el(id).classList.contains("active");
+    const flex = id => () => el(id)?.style.display === "flex";
+    const visible = id => !el(id).classList.contains("oculto");
+
+    // De la de más arriba a la de más abajo.  n = cuántos pasos tiene abiertos
+    const capas = [
+        { n: flex("popupConfirm"), cerrar: () => el("popupConfirmNo").click() },
+        { n: flex("popupAlert"), cerrar: () => el("popupAlertOk").click() },
+        { n: flex("popupUsuario"), cerrar: () => cerrarPopupUsuario() },
+        { n: () => el("detalleEncabezado").open, cerrar: () => el("detalleEncabezado").close() },
+        // Verificación obligatoria: atrás no la puede saltar
+        { n: sinOculto("modalVerificarCodigoRegistro"), cerrar: () => {} },
+        { n: flex("popupSobre"), cerrar: () => cerrarSobreNosotros() },
+        { n: sinOculto("modalNuevaPassword"), cerrar: () => cerrarNuevaPassword() },
+        { n: sinOculto("modalRecuperarPassword"), cerrar: () => cerrarModalRecuperarPassword() },
+        { n: sinOculto("registroScreen"), cerrar: () => cerrarRegistro() },
+        { n: sinOculto("modalSubir"), cerrar: () => cerrarModalSubir() },
+        { n: sinOculto("modalCultos"), cerrar: () => cerrarConfiguracionCultos() },
+        { n: () => !sinOculto("modalMulti")() ? 0 : (Multi.pasoModal === "unirse" ? 2 : 1),
+          cerrar: () => Multi.pasoModal === "unirse" ? multiRender("inicio") : multiCancelarModal() },
+        { n: sinOculto("modalNuevaIglesia"), cerrar: () => cerrarModalNuevaIglesia() },
+        { n: sinOculto("modalDistritoIglesia"), cerrar: () => cerrarModalDistritoIglesia() },
+        { n: sinOculto("modalEditarIglesia"), cerrar: () => cerrarEditarIglesia() },
+        { n: () => !sinOculto("modalCambiarPin")() ? 0 : (el("pinVistaNuevo").style.display === "block" ? 2 : 1),
+          cerrar: () => el("pinVistaNuevo").style.display === "block" ? volverVistaPinActual() : cerrarModalPin() },
+        { n: () => !sinOculto("modalInstalacionesProy")() ? 0 : (visible("instProyVistaLista") ? 1 : 2),
+          cerrar: () => visible("instProyVistaLista") ? cerrarListaInstalacionesProy() : volverListaInstalacionesProy() },
+        { n: activa("editarUsuarioScreen"), cerrar: () => cerrarEditarUsuario() },
+        { n: activa("notifAdminScreen"), cerrar: () => cerrarNotificacionesAdmin() },
+        { n: activa("usuariosAdminScreen"), cerrar: () => cerrarUsuariosAdmin() },
+        { n: activa("superAdminScreen"), cerrar: () => cerrarPanelSuperAdmin() },
+        { n: activa("menu"), cerrar: () => toggleMenu() },
+        // Ver asistencia: primero vuelve a "Registros" y luego cierra
+        { n: () => !activa("verPantalla")() ? 0 :
+              (document.querySelector('#verTabs button.activo:not([data-tab="registros"])') ? 2 : 1),
+          cerrar: () => document.querySelector('#verTabs button.activo:not([data-tab="registros"])')
+              ? mostrarPanelVer("registros") : cerrarVerPantalla() },
+        // Editando una asistencia: preguntar antes de descartar
+        { n: () => !!edicionAsistencia,
+          cerrar: () => mostrarPopupConfirm("Cancelar edición", "¿Salir sin guardar los cambios?", cancelarEdicionAsistencia) }
+    ];
+
+    let pasos = history.state?.kabodAtras || 0;   // pasos ya puestos en el historial
+    let devolviendo = false;
+
+    function sincronizar(){
+        if(devolviendo) return;
+        const abiertos = capas.reduce((a, c) => a + Number(c.n()), 0);
+        while(pasos < abiertos){
+            history.pushState({ kabodAtras: ++pasos }, "");
+        }
+        // Se cerró con un botón de la app: quitar los pasos que sobran
+        if(pasos > abiertos){
+            devolviendo = true;
+            history.go(abiertos - pasos);
+        }
+    }
+
+    window.addEventListener("popstate", e => {
+        pasos = e.state?.kabodAtras || 0;
+        if(devolviendo){
+            devolviendo = false;
+        }else if(!el("busyOverlay").classList.contains("active")){
+            const abiertos = capas.reduce((a, c) => a + Number(c.n()), 0);
+            if(pasos < abiertos) capas.find(c => c.n())?.cerrar();
+        }
+        setTimeout(sincronizar, 0);
+    });
+
+    new MutationObserver(sincronizar).observe(document.body, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["class", "style", "open"]
+    });
+
+    sincronizar();
+
+})();
+</script>
 </body>
 </html>
