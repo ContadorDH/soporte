@@ -9042,6 +9042,7 @@ function mostrarAlerta(titulo, mensaje){
 /* === POPUP MODERNO === */
 function mostrarPopupConfirm(titulo, mensaje, callback){
   if(splashVisible){ alTerminarSplash(() => mostrarPopupConfirm(titulo, mensaje, callback)); return; }
+  cerrarVentanaEspera?.();
   const popup = document.getElementById('popupConfirm');
   document.getElementById('popupConfirmTitle').textContent = titulo || "Confirmar";
   document.getElementById('popupConfirmMsg').textContent = mensaje || "";
@@ -9275,6 +9276,10 @@ async function subirAsistencia(){
                 if(error){
 
                     console.error(error);
+
+                    if(esServidorOcupado(error)){
+                        return mostrarAvisoOcupado(error, () => enviarSubida(opciones));
+                    }
 
                     return mostrarPopupConfirm(
                         "❌ Error",
@@ -10594,7 +10599,7 @@ function multiSuscribir(canal){
 
         }, 10000);
 
-        canal.subscribe(status => {
+        canal.subscribe((status, motivo) => {
 
             if(status === "SUBSCRIBED"){
 
@@ -10636,7 +10641,7 @@ function multiSuscribir(canal){
 
                 clearTimeout(t);
 
-                reject(new Error("No fue posible conectar (" + status + ")."));
+                reject(new Error("No fue posible conectar (" + status + "). " + (motivo?.message || "")));
 
             }
 
@@ -10767,6 +10772,14 @@ async function multiRestaurar(){
         }catch(e){
 
             console.error("No se pudo reconectar al multi-contador:", e);
+
+            if(esServidorOcupado(e)){
+                if(Multi.canalPendiente){
+                    try{ await supabase.removeChannel(Multi.canalPendiente); }catch(_){}
+                    Multi.canalPendiente = null;
+                }
+                return mostrarAvisoOcupado(e, () => multiRestaurar());
+            }
 
             try{ localStorage.removeItem(MULTI_STORAGE_KEY); }catch(_){}
 
@@ -11182,6 +11195,12 @@ async function multiCrearSesion(codigoExistente = null, aportesPrevios = null, l
 
         hideBusy();
 
+        if(esServidorOcupado(err)){
+            return mostrarAvisoOcupado(err, () => multiCrearSesion(
+                codigoExistente, aportesPrevios, liberadasPrevias, sumasPrevias
+            ));
+        }
+
         mostrarAlerta(
             "❌",
             (err?.message || "No fue posible crear la sesión.") +
@@ -11580,6 +11599,15 @@ async function multiUnirse(){
         try{ await supabase.removeChannel(canal); }catch(e){}
 
         hideBusy();
+
+        if(esServidorOcupado(err)){
+            return mostrarAvisoOcupado(err, () => {
+                multiRender("unirse");
+                document.getElementById("modalMulti").classList.remove("oculto");
+                const campo = document.getElementById("multiCodigo");
+                if(campo){ campo.value = codigo; multiUnirse(); }
+            });
+        }
 
         mostrarAlerta("❌", err?.message || "No fue posible conectar.");
 
@@ -13022,6 +13050,88 @@ function esFuncionInexistente(err){
     );
 }
 
+/* ===========================================================
+   AVISO AMABLE DE ALTA ACTIVIDAD
+=========================================================== */
+
+const RE_LIMITE =
+    /too.?many|rate.?limit|ratelimit|quota|over_capacity|\b429\b|\b503\b|remaining connection/i;
+
+// Errores que suelen arreglarse reintentando en un momento
+function esServidorOcupado(err){
+    const t = [err?.message, err?.code, err?.status].join(" ");
+    return navigator.onLine !== false &&
+        (RE_LIMITE.test(t) ||
+         /CHANNEL_ERROR|TIMED_OUT|tiempo agotado|statement timeout|\b53300\b|PGRST00[0-3]|\b50[24]\b/i.test(t));
+}
+
+// Usa la ventana de confirmación de la app: hereda tema, diseño e iconos
+let cerrarVentanaEspera = null;
+
+function abrirVentanaEspera({ titulo, mensaje, textoSalir, textoAceptar, espera = 0, alAceptar, alSalir }){
+
+    cerrarVentanaEspera?.();
+
+    const popup = document.getElementById("popupConfirm");
+    const btnSi = document.getElementById("popupConfirmYes");
+    const btnNo = document.getElementById("popupConfirmNo");
+    const original = [btnSi.textContent, btnNo.textContent];
+
+    document.getElementById("popupConfirmTitle").textContent = titulo;
+    document.getElementById("popupConfirmMsg").textContent = mensaje;
+    btnNo.textContent = textoSalir;
+
+    let quedan = espera;
+
+    const pintar = () => {
+        btnSi.disabled = quedan > 0;
+        btnSi.style.opacity = quedan > 0 ? ".6" : "";
+        btnSi.textContent = quedan > 0 ? `Espera ${quedan} s` : textoAceptar;
+    };
+
+    const reloj = setInterval(() => {
+        if(quedan > 0){ quedan--; pintar(); }
+    }, 1000);
+
+    const cerrar = () => {
+        clearInterval(reloj);
+        popup.style.display = "none";
+        btnSi.disabled = false;
+        btnSi.style.opacity = "";
+        [btnSi.textContent, btnNo.textContent] = original;
+        btnSi.onclick = btnNo.onclick = null;
+        cerrarVentanaEspera = null;
+    };
+
+    btnSi.onclick = () => { cerrar(); alAceptar?.(); };
+    btnNo.onclick = () => { cerrar(); alSalir?.(); };
+
+    cerrarVentanaEspera = cerrar;
+    pintar();
+    popup.style.display = "flex";
+
+}
+
+function mostrarAvisoOcupado(err, reintentar){
+
+    if(splashVisible){ alTerminarSplash(() => mostrarAvisoOcupado(err, reintentar)); return; }
+
+    const limite = RE_LIMITE.test(String(err?.message || ""));
+
+    abrirVentanaEspera({
+        titulo: limite ? "🏛️ ¡Muchas iglesias conectadas!" : "🔄 Danos un momento",
+        mensaje: (limite
+            ? "En este momento hay muchas congregaciones usando Kabod a la vez. En unos segundos vuelve a intentarlo."
+            : "La conexión está tardando. Puede haber muchas iglesias conectadas o la señal estar débil.") +
+            "\n\nTu conteo sigue aquí. No lo reinicies ni lo borres.",
+        textoSalir: "Ahora no",
+        textoAceptar: "Reintentar",
+        espera: 20,
+        alAceptar: reintentar
+    });
+
+}
+
 function esErrorDeRed(err){
     return navigator.onLine === false ||
         /failed to fetch|networkerror|load failed|network request failed|fetch/i.test(err?.message || String(err || ""));
@@ -14442,47 +14552,50 @@ function haySesionGuardada(){
 
 async function restaurarSesionGuardada(){
 
+    // El tema guardado todavía no se ha aplicado en este punto
+    try{
+        document.documentElement.setAttribute(
+            "data-theme", localStorage.getItem("theme") || "claro"
+        );
+    }catch(e){}
+
+    // Fondo con los colores del tema (queda debajo del splash)
     const capa = document.createElement("div");
     capa.style.cssText =
-        "position:fixed;inset:0;z-index:99990;display:flex;flex-direction:column;" +
-        "align-items:center;justify-content:center;gap:14px;padding:24px;" +
-        "text-align:center;background:#111827;color:#fff;font:16px system-ui,sans-serif";
+        "position:fixed;inset:0;z-index:99990;display:flex;align-items:center;" +
+        "justify-content:center;padding:24px;text-align:center;" +
+        "background:var(--bg);color:var(--text)";
 
-    const texto = document.createElement("div");
-    texto.textContent = "Restaurando tu sesión…";
+    const texto = document.createElement("h3");
+    texto.textContent = "🔄 Restaurando tu sesión…";
 
-    const estiloBoton =
-        "display:none;padding:12px 22px;border-radius:10px;border:1px solid #fff;" +
-        "font:inherit;cursor:pointer;background:transparent;color:#fff";
-
-    const btnReintentar = document.createElement("button");
-    btnReintentar.textContent = "Reintentar";
-    btnReintentar.style.cssText = estiloBoton;
-
-    const btnLogin = document.createElement("button");
-    btnLogin.textContent = "Ir a iniciar sesión";
-    btnLogin.style.cssText = estiloBoton;
-
-    capa.append(texto, btnReintentar, btnLogin);
+    capa.appendChild(texto);
     document.body.appendChild(capa);
 
     let abandonar = false;
+    let terminado = false;
     let despertar = () => {};
+    let salir = () => {};
 
     const alVolverRed = () => despertar();
     window.addEventListener("online", alVolverRed);
 
-    btnReintentar.onclick = () => despertar();
+    const salida = new Promise(resolve => { salir = resolve; });
 
-    const salida = new Promise(resolve => {
-        btnLogin.onclick = () => { abandonar = true; despertar(); resolve(null); };
+    const mostrarOpciones = () => alTerminarSplash(() => {
+
+        if(terminado || cerrarVentanaEspera) return;
+
+        abrirVentanaEspera({
+            titulo: "🔄 Sin conexión con el servidor",
+            mensaje: "Tu sesión sigue guardada. Estamos reintentando…",
+            textoSalir: "Iniciar sesión",
+            textoAceptar: "Reintentar",
+            alAceptar: () => despertar(),
+            alSalir: () => { abandonar = true; despertar(); salir(null); }
+        });
+
     });
-
-    const mostrarOpciones = () => {
-        texto.textContent =
-            "No hay conexión con el servidor. Tu sesión sigue guardada, reintentando…";
-        btnReintentar.style.display = btnLogin.style.display = "inline-block";
-    };
 
     const avisoLento = setTimeout(mostrarOpciones, 12000);
 
@@ -14515,7 +14628,9 @@ async function restaurarSesionGuardada(){
 
     const perfil = await Promise.race([intentar(), salida]);
 
+    terminado = true;
     clearTimeout(avisoLento);
+    cerrarVentanaEspera?.();
     window.removeEventListener("online", alVolverRed);
     capa.remove();
 
