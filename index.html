@@ -14425,6 +14425,106 @@ async function initApp() {
 
 
 /* ===========================================================
+   RESTAURAR SESIÓN SIN EXPULSAR POR FALLAS DE CONEXIÓN
+   Mientras exista una sesión guardada en el equipo, una red
+   lenta o caída NO manda al login: se espera y se reintenta.
+   Si la sesión se cerró o ya no es válida, Supabase borra la
+   clave guardada y se muestra el login como siempre.
+=========================================================== */
+
+const CLAVE_SESION =
+    "sb-" + new URL(SUPABASE_URL).hostname.split(".")[0] + "-auth-token";
+
+function haySesionGuardada(){
+    try{ return !!localStorage.getItem(CLAVE_SESION); }
+    catch(e){ return false; }
+}
+
+async function restaurarSesionGuardada(){
+
+    const capa = document.createElement("div");
+    capa.style.cssText =
+        "position:fixed;inset:0;z-index:99990;display:flex;flex-direction:column;" +
+        "align-items:center;justify-content:center;gap:14px;padding:24px;" +
+        "text-align:center;background:#111827;color:#fff;font:16px system-ui,sans-serif";
+
+    const texto = document.createElement("div");
+    texto.textContent = "Restaurando tu sesión…";
+
+    const estiloBoton =
+        "display:none;padding:12px 22px;border-radius:10px;border:1px solid #fff;" +
+        "font:inherit;cursor:pointer;background:transparent;color:#fff";
+
+    const btnReintentar = document.createElement("button");
+    btnReintentar.textContent = "Reintentar";
+    btnReintentar.style.cssText = estiloBoton;
+
+    const btnLogin = document.createElement("button");
+    btnLogin.textContent = "Ir a iniciar sesión";
+    btnLogin.style.cssText = estiloBoton;
+
+    capa.append(texto, btnReintentar, btnLogin);
+    document.body.appendChild(capa);
+
+    let abandonar = false;
+    let despertar = () => {};
+
+    const alVolverRed = () => despertar();
+    window.addEventListener("online", alVolverRed);
+
+    btnReintentar.onclick = () => despertar();
+
+    const salida = new Promise(resolve => {
+        btnLogin.onclick = () => { abandonar = true; despertar(); resolve(null); };
+    });
+
+    const mostrarOpciones = () => {
+        texto.textContent =
+            "No hay conexión con el servidor. Tu sesión sigue guardada, reintentando…";
+        btnReintentar.style.display = btnLogin.style.display = "inline-block";
+    };
+
+    const avisoLento = setTimeout(mostrarOpciones, 12000);
+
+    const intentar = async () => {
+
+        while(!abandonar && haySesionGuardada()){
+
+            if(await inicializarSupabase()){
+
+                const perfil = await cargarPerfil();
+
+                if(perfil) return perfil;
+
+            }
+
+            if(abandonar || !haySesionGuardada()) break;
+
+            mostrarOpciones();
+
+            await new Promise(resolve => {
+                despertar = resolve;
+                setTimeout(resolve, 4000);
+            });
+
+        }
+
+        return null;
+
+    };
+
+    const perfil = await Promise.race([intentar(), salida]);
+
+    clearTimeout(avisoLento);
+    window.removeEventListener("online", alVolverRed);
+    capa.remove();
+
+    return abandonar ? null : perfil;
+
+}
+
+
+/* ===========================================================
    INICIO DE LA APLICACIÓN
 =========================================================== */
 
@@ -14461,8 +14561,21 @@ console.log(window.location.search);
 const hash = window.location.hash;
 const esRecuperacion = hash.includes("type=recovery");
 
-       // 1. Inicializar Supabase
-const haySesion = await inicializarSupabase();
+       // 1. Inicializar Supabase. Si hay una sesión guardada, se
+       // insiste hasta confirmarla (y cargar el perfil).
+let perfilRestaurado = null;
+let haySesion = false;
+
+if(!esRecuperacion && haySesionGuardada()){
+
+    perfilRestaurado = await restaurarSesionGuardada();
+    haySesion = !!perfilRestaurado;
+
+}else{
+
+    haySesion = await inicializarSupabase();
+
+}
 
 if(esRecuperacion){
 
@@ -14508,7 +14621,7 @@ if(esRecuperacion){
     // =========================================================
 
     const perfil =
-        await cargarPerfil();
+        perfilRestaurado || await cargarPerfil();
 
     if(!perfil){
 
